@@ -1,0 +1,57 @@
+{
+  "name": "scripal-mcp",
+  "version": "0.1.0",
+  "mcpName": "io.github.scripal-git/scripal",
+  "description": "MCP server for Scripal: lets AI agents find numbers in ranges, match patterns, find similar words and compare text, deterministically and fast.",
+  "main": "src/index.js",
+  "bin": {
+    "scripal-mcp": "src/index.js"
+  },
+  "files": [
+    "src/",
+    "README.md"
+  ],
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node test/smoke.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "os": [
+    "linux",
+    "win32"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "mcp-server",
+    "ai",
+    "llm",
+    "agent",
+    "claude",
+    "scripal",
+    "regex alternative",
+    "find numbers",
+    "number range",
+    "text matching",
+    "fuzzy matching",
+    "similarity"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/scripal-git/scripal.git",
+    "directory": "wrapper/mcp"
+  },
+  "homepage": "https://github.com/scripal-git/scripal/tree/main/wrapper/mcp",
+  "license": "BSL-1.0",
+  "author": "O. Flick, M. Kuziemsky",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "scripal": "^1.0.9",
+    "zod": "^4.6.7"
+  }
+}

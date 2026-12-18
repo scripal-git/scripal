@@ -13,6 +13,16 @@ With it's built-in debugging functionality, the internals are easy to understand
 Scripal is for those, who struggle with RegEx's compressed syntax and prefer more readability and intermediate control.<br>
 It gives the user hands-on control over linear execution speed ( O(n) ). Simple text searches are comparable to fast string searches in programming languages.  
 
+### Use with AI agents (MCP)
+
+Scripal is available as an [MCP server](wrapper/mcp/README.md), so Claude, Cursor, VS Code Copilot and other AI tools can find numbers in ranges, match patterns and fuzzy-search text exactly, without guessing or writing regex.
+
+```bash
+claude mcp add scripal -- npx -y scripal-mcp
+```
+
+See [wrapper/mcp/README.md](wrapper/mcp/README.md) for Claude Desktop, Cursor and VS Code setup.
+
 **cases:**
  
 match number ranges:<br>**match [1,200]**  
