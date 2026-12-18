@@ -68,6 +68,25 @@ Add this to `.vscode/mcp.json`:
 
 Any other MCP client works the same way: run `npx -y scripal-mcp` over stdio.
 
+## Using it
+
+1. **Check that it's connected.** In Claude Code, run `claude mcp list` (or type `/mcp` in a session); `scripal` should show as connected. In Claude Desktop, restart the app and look for `scripal` in the tools/connectors menu of the chat input. The first start takes a few seconds longer, because `npx` downloads the package and the native library.
+
+2. **Just ask in plain language.** You don't need to know Scripal syntax. The AI picks the right tool and writes the pattern itself:
+
+   | You ask | The AI uses |
+   |---|---|
+   | "Which numbers in `report.txt` are between 380 and 1400?" | `scripal_find_numbers` |
+   | "Find all IDs from ATX-103 to ATX-206 in this text: …" | `scripal_match` |
+   | "Which log lines in `logs/` show a response time over 800 ms?" | `scripal_search_files` |
+   | "Find misspellings of 'acknowledgement' in the docs folder." | `scripal_search_files` (fuzzy) |
+   | "How similar are `contract_v1.txt` and `contract_v2.txt`?" | `scripal_compare` |
+   | "Mask every 4-digit number in this text." | `scripal_replace` |
+
+   If the AI answers from its own reading instead of using the tools, add **"use scripal"** to your request.
+
+3. **Check the result.** Every hit comes with its line and column, so you can verify it in the file.
+
 ## Tools
 
 | Tool | What it does |
@@ -86,6 +105,15 @@ All tools are read-only; none of them changes files.
 
 ### Example
 
+`report.txt`:
+
+```
+Order 4711 shipped
+Invoice total 380 EUR
+Discount 12.5 %
+Delivered 1400 units
+```
+
 `scripal_find_numbers` with `{ "file": "report.txt", "min": 380, "max": 1400, "kind": "int" }` returns:
 
 ```json
@@ -94,10 +122,12 @@ All tools are read-only; none of them changes files.
  "total": 2,
  "results": [
   { "text": "380",  "line": 2, "column": 15, "line_text": "Invoice total 380 EUR", "bytes": [33, 35] },
-  { "text": "1400", "line": 7, "column": 4,  "line_text": "by 1400 units", "bytes": [120, 123] }
+  { "text": "1400", "line": 4, "column": 11, "line_text": "Delivered 1400 units",  "bytes": [67, 70] }
  ]
 }
 ```
+
+4711 is outside the range and 12.5 isn't an integer, so neither is returned.
 
 `column` counts characters starting at 1. `bytes` is the inclusive UTF-8 byte range.
 
@@ -123,6 +153,15 @@ A pattern can also set number formats inline, for example for German numbers lik
 % = { "decimalPoint": ",", "thousandsSep": "." }
 matchEnd find( [1000,5000] ); loop
 ```
+
+## Troubleshooting
+
+- **`scripal` doesn't connect on Windows (Claude Code):** add it with `cmd /c`:
+  `claude mcp add scripal -- cmd /c npx -y scripal-mcp`
+- **macOS:** not supported yet, since no native Scripal library is available for macOS.
+- **"could not load the Scripal native library":** the download during install failed (no internet, proxy). Run `npm install -g scripal-mcp` and look for errors, or build Scripal yourself and set `SCRIPAL_LIB`.
+- **Node.js too old:** run `node --version`; you need 18 or newer.
+- **Test it without an AI:** `npx @modelcontextprotocol/inspector npx -y scripal-mcp` opens a web page where you can call each tool by hand.
 
 ## Known limitations (Scripal 1.0.5)
 
