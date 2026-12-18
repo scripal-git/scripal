@@ -1,6 +1,6 @@
 {
   "name": "scripal-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "mcpName": "io.github.scripal-git/scripal",
   "description": "Exact number-range, pattern and fuzzy text matching for AI agents. A readable regex alternative.",
   "main": "src/index.js",
