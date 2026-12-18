@@ -690,24 +690,28 @@ void unitTestDecodeFile() {
   std::string buffer;
   if (readFromFile(filePath, buffer)) 
     output(buffer + "\n");
+  removeTmpFile(filePath);
 
   filePath = decodeFile(appPath + pathSep + "test2.docx");
   if (filePath == "NULL") return;
   output(appPath + pathSep + "test2.docx: \n\n"); 
   if (readFromFile(filePath, buffer)) 
     output(buffer + "\n");
+  removeTmpFile(filePath);
 
   filePath = decodeFile(appPath + pathSep + "test1.pdf");
   if (filePath == "NULL") return;
   output(appPath + pathSep + "test1.pdf: \n\n");   
   if (readFromFile(filePath, buffer)) 
     output(buffer + "\n");
+  removeTmpFile(filePath);
 
   filePath = decodeFile(appPath + pathSep + "test2.pdf");
   if (filePath == "NULL") return;
   output(appPath + pathSep + "test2.pdf: \n\n");   
   if (readFromFile(filePath, buffer)) 
     output(buffer + "\n");
+  removeTmpFile(filePath);
 }
   
 // ****************************************************************************
@@ -787,5 +791,115 @@ void unitTestFileReplace() {
   }
   delete obj;
 };
+
+// ****************************************************************************
+// regression tests for the fixes in version 1.0.6, prints PASS/FAIL per check
+// ****************************************************************************
+static int fixFailures = 0;
+
+static void checkFix(const std::string &aName, bool aOk, const std::string &aGot = "") {
+  output(std::string(aOk ? "PASS " : "FAIL ") + aName + (aOk ? "" : "  (got: " + aGot + ")") + "\n");
+  if (!aOk)
+    ++fixFailures;
+}
+
+static std::string joinResults(TFScripal *aObj, bool aWithFiles = false) {
+  std::string result;
+  for (std::size_t i = 0; i < aObj->results.size(); ++i) {
+    if (i > 0)
+      result += "|";
+    if (aWithFiles)
+      result += std::filesystem::path(aObj->results.fileNames[i]).filename().string() + ":";
+    result += aObj->results.text[i];
+  }
+  return(result);
+}
+
+void unitTestFixes() {
+  fixFailures = 0;
+  TFScripal *obj;
+
+  // tag after matchEnd labels the result just stored, tag before labels the next one
+  for (const std::string &source : {std::string("matchEnd find( int[1,9] ); tag 'digit'; loop"),
+                                    std::string("tag 'digit'; matchEnd find( int[1,9] ); loop")}) {
+    clearError();
+    obj = new TFScripal(source);
+    obj->match("a 4 b 7");
+    bool ok = (obj->results.size() == 2) && (obj->results.tags[0] == "digit") && (obj->results.tags[1] == "digit");
+    checkFix("tag: " + source, ok, joinResults(obj));
+    delete obj;
+  }
+
+  // reversed range is a compile error
+  clearError();
+  obj = new TFScripal("matchEnd find( [10,1] ); loop");
+  checkFix("reversed range [10,1] gives an error", errorMsg == ERR_RANGE_ORDER, errorMsg);
+  delete obj;
+  clearError();
+
+  // file search: first entry, real extension only, empty directory, unreadable directory, no shell
+  std::error_code ec;
+  std::filesystem::path base = std::filesystem::temp_directory_path(ec) /
+    ("scripal-unittest-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+  std::filesystem::create_directories(base / "files" / "notes.txt_old", ec);
+  std::filesystem::create_directories(base / "empty", ec);
+  auto writeFile = [](const std::filesystem::path &aPath, const std::string &aContent) {
+    std::ofstream file(aPath);
+    file << aContent;
+  };
+  // create in reverse order so the first directory entry is likely a match candidate
+  writeFile(base / "files" / "e.txt", "100");
+  writeFile(base / "files" / "a.txt", "200");
+  writeFile(base / "files" / "d.txt.bak", "300");
+  writeFile(base / "files" / "notes.txt_old" / "c.bin", "400");
+  writeFile(base / "files" / "app.log", "500");
+
+  std::string source = "matchEnd find( int[1,5000] ); loop";
+  obj = new TFScripal(source);
+  obj->fileSearch((base / "files").string(), "txt", true);
+  std::string found = joinResults(obj, true);
+  checkFix("file search finds every .txt file, nothing else", found == "a.txt:200|e.txt:100", found);
+  delete obj;
+
+  obj = new TFScripal(source);
+  obj->fileSearch((base / "files").string(), "log", false);
+  found = joinResults(obj, true);
+  checkFix("file search reads .log files", found == "app.log:500", found);
+  delete obj;
+
+  obj = new TFScripal(source);
+  bool emptyResult = obj->fileSearch((base / "empty").string(), "*", true);
+  checkFix("file search in empty directory", !emptyResult && (obj->results.size() == 0), joinResults(obj));
+  delete obj;
+  clearError();
+
+  #ifdef LINUX
+  // a file name with shell syntax must not run commands
+  std::filesystem::path marker = std::filesystem::current_path(ec) / "INJECTED";
+  bool markerBefore = std::filesystem::exists(marker, ec);
+  writeFile(base / "files" / "x;touch INJECTED;.md", "1");
+  writeFile(base / "files" / "-rf.md", "1");
+  obj = new TFScripal(source);
+  obj->fileSearch((base / "files").string(), "md", false);
+  delete obj;
+  clearError();
+  bool injected = !markerBefore && std::filesystem::exists(marker, ec);
+  if (injected)
+    std::filesystem::remove(marker, ec);
+  checkFix("file names cannot inject shell commands", !injected, "marker file created");
+  #endif
+
+  // no temporary files left behind
+  std::size_t tmpLeft = 0;
+  for (auto &entry : std::filesystem::directory_iterator(std::filesystem::temp_directory_path(ec), ec)) {
+    std::string name = entry.path().filename().string();
+    if ((name.rfind("scripal-", 0) == 0) && (name.size() > 4) && (name.substr(name.size() - 4) == ".tmp"))
+      ++tmpLeft;
+  }
+  checkFix("no temporary scripal-*.tmp files left", tmpLeft == 0, std::to_string(tmpLeft));
+
+  std::filesystem::remove_all(base, ec);
+  output(fixFailures == 0 ? "\nall fix checks passed\n" : "\n" + std::to_string(fixFailures) + " fix check(s) FAILED\n");
+}
 
 } // end of namespace

@@ -77,6 +77,8 @@ class  TFScripal {
   std::size_t resultEnd = 0;                                  // pointer to end of result region, always at end of codepoint
   std::string curName = "";                                   // current name
   std::string curTag = "";                                     // current tag
+  bool resultStored = false;                                   // current operator stored a result
+  bool prevResultStored = false;                               // previous operator stored a result
   std::size_t instPtr = 0;                                    // instruction pointer
   std::size_t lastInstPtr = 0;                                // previous instruction pointer
   std::size_t notCount = 0;                                   // count up for every nested 'not' attribute

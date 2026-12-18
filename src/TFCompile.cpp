@@ -851,7 +851,8 @@ void TFCompile::setRange(const std::string &aRange) {
   try {
     if (range.substr(0, ctrlInfinite.size()) == ctrlInfinite) {
       values[0] = INFINTE_VALUE;
-    } else if (range.substr(0, 1) == "0") {
+    } else if (range.substr(0, div) == "0") {
+      // exactly zero (not just a leading zero as in 0.5 or hex 0ff)
       values[0] = 0;
     } else if (textDelim) {
       values[0] = codePoint;
@@ -878,9 +879,15 @@ void TFCompile::setRange(const std::string &aRange) {
     }
 
    // first value shouldn't be infinite
-   if (values[0] == INFINTE_VALUE) 
+   if (values[0] == INFINTE_VALUE)
      values[0] = 0;
-     
+
+   // reversed range like [10,1] would never match
+   if ((values[1] != INFINTE_VALUE) && (values[0] > values[1])) {
+     setError(ERR_RANGE_ORDER, posStart, source);
+     throw(std::runtime_error(ERR_FATAL));
+   }
+
     if ((openNum) && (curOpd->codeID != SP_OPD_NULL)) {
       curOpd->attrValues = values;
       if (debug) log("set range attribute [" + printNumber(values[0], curOpd->attrs) + "," + printNumber(values[1], curOpd->attrs) + "]");

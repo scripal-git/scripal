@@ -117,6 +117,8 @@ void TFScripal::reset() {
   resultEnd = nPos;                                  
   curName = "";
   curTag  = "";
+  resultStored = false;
+  prevResultStored = false;
   instPtr = 0;
   lastInstPtr = MAX_SIZE_T;
   notCount = 0;
@@ -541,6 +543,10 @@ bool TFScripal::process() {
       #endif
  
       if (debug) log("\n-> operator[" + std::to_string(instPtr) + "]: " + printOpr(code[instPtr]) + " , match(" + (hasMatch ? "true" : "false") +")", posPtr);
+
+      // did the previous operator store a result? (a following 'tag' labels it)
+      prevResultStored = resultStored;
+      resultStored = false;
 
       // check for operator condition
       if (!checkCondition(code[instPtr].condition)) 
@@ -982,7 +988,8 @@ void TFScripal::storeResult(std::size_t aBegin, std::size_t aEnd, const std::str
       return;
 
   results.push_back("", aResult, {aBegin, aEnd}, 0, aTag);
-}  
+  resultStored = true;
+}
 
 // ****************************************************************************
 // clear last result
@@ -1266,6 +1273,13 @@ void TFScripal::setNameAdd() {
 // set tag
 // ****************************************************************************
 isInline void TFScripal::setTag() {
+  if (prevResultStored && (results.size() > 0) && (resultBegin == nPos) && (resultEnd == nPos)) {
+    // 'matchEnd ...; tag x' -> label the result just stored
+    results.tags.back() = code[instPtr].operand.text;
+    if (debug) log("tag last result " + results.tags.back());
+    return;
+  }
+  // 'tag x; matchEnd ...' or open result -> label the next stored result
   curTag = code[instPtr].operand.text;
   if (debug) log("set tag " + curTag);
 }
@@ -1322,7 +1336,9 @@ bool TFScripal::fileSearch(const std::string &aPath, const std::string &aDirExte
     }
 
     curEncoding = ENC_DEFAULT;
-    if (obj.matchFile(tmpFileName, curEncoding)) {
+    bool fileMatched = obj.matchFile(tmpFileName, curEncoding);
+    removeTmpFile(tmpFileName, fileName);
+    if (fileMatched) {
       for (std::size_t index = 0; index < obj.results.size(); ++index) 
         obj.results.fileNames[index]  = fileName;
       

@@ -13,6 +13,10 @@
 #include <Poco/Util/Application.h>
 #include <Poco/TextIterator.h>
 #include <Poco/Unicode.h>
+#include <Poco/Process.h>
+#include <Poco/Pipe.h>
+#include <Poco/PipeStream.h>
+#include <Poco/Exception.h>
 #include <Poco/Ascii.h>
 #include <Poco/NumberParser.h>
 #include <Poco/DateTime.h>

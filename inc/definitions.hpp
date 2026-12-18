@@ -71,18 +71,14 @@
 namespace Scripal {
   
 // library version
-const std::string VERSION  = "1.0.5";
+const std::string VERSION  = "1.0.6";
+// V_1.0.6
+// security and logic fixes: no shell in callSystem, unique temp files, open ranges [x,@],
+// leading-zero lower bounds, pure numbers, tag after matchEnd, white space, file search iterator
 // V_1.0.4
 // node JS package
 
-//  temporary files 
-#ifdef LINUX
-  static std::string tmpFile = "/tmp/scripal.tmp";
-#endif
-#ifdef WINDOWS
-  static auto tmpDir = std::filesystem::temp_directory_path();
-  static std::string tmpFile = tmpDir.string() + "scripal.tmp";
-#endif
+//  temporary files: created per use with newTmpFile() (general.hpp)
 #ifdef _MSC_VER
   #pragma warning( disable : 4222 )
   #pragma warning( disable : 4244 )
@@ -655,6 +651,7 @@ LIB_EXPORT extern std::string ERR_WRONG_OPERAND        ;
 LIB_EXPORT extern std::string ERR_EMPTY_OPERAND        ;
 LIB_EXPORT extern std::string ERR_BROKEN_RANGE         ;
 LIB_EXPORT extern std::string ERR_NUMBER_RANGE         ;
+LIB_EXPORT extern std::string ERR_RANGE_ORDER          ;
 LIB_EXPORT extern std::string ERR_OPD_TYPE             ;
 LIB_EXPORT extern std::string ERR_INVALID_CODE         ;
 LIB_EXPORT extern std::string ERR_UNKNOWN_IDENTIFIER   ;

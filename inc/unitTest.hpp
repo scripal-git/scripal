@@ -24,5 +24,6 @@ void unitTestInterface();
 void unitTestDecodeFile();
 void unitTestFileSearch(); 
 void unitTestFileReplace(); 
+void unitTestFixes();
 }; // end of namespace
 #endif

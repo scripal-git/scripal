@@ -562,8 +562,9 @@ int posToInt(std::size_t aPos) {
 bool inRange(TFNum aValue, TFNum aMin, TFNum aMax) {
   if (aMin == INFINTE_VALUE)
     return false;
-  if ((std::fabs(aValue - aMin) >= epsilon) && (aMax == INFINTE_VALUE))
-    return true;
+  // open range [min, @]: only the lower bound counts
+  if (aMax == INFINTE_VALUE)
+    return(aValue >= aMin - epsilon);
   if ((aValue >= aMin - epsilon) && (aValue <= aMax + epsilon))
     return true;
   return false;
@@ -846,10 +847,10 @@ void encodeResults(const std::string &aOrgText, const std::string &aUTF8Text, TF
 std::string decodeFile(const std::string &aFile) {
   // file extensions seen as raw text
   std::vector<std::string> textFiles = {\
-    "txt", "rtf", "ini", "cfg", \
-    "c", "h", "cpp", "hpp", "cs", "java", "js", "class", "php", "sh", "cgi", "pl", "py", "vb", "swift", \
-    "rs", "go", "kt", "r", "rb", "ts", "matlab", \
-    "json", "css", \
+    "txt", "rtf", "ini", "cfg", "conf", "log", "tsv", "properties", "tex", \
+    "c", "h", "cpp", "hpp", "cs", "java", "js", "jsx", "tsx", "class", "php", "sh", "bat", "ps1", "cgi", "pl", "py", "vb", "swift", \
+    "rs", "go", "kt", "r", "rb", "ts", "lua", "sql", "matlab", \
+    "json", "yaml", "yml", "toml", "css", "html", "htm", "xhtml", \
      "xml" \
   };
   std::map<std::string, std::string> pandocFiles = { \
@@ -864,50 +865,127 @@ std::string decodeFile(const std::string &aFile) {
     return("NULL");
  
   std::string extension = lowerText(std::filesystem::path(aFile).extension().string());
-  if (extension[0] == '.')
+  if (!extension.empty() && (extension[0] == '.'))
     extension.erase(0,1);
-    
-  if (std::find(textFiles.begin(), textFiles.end(), extension) != textFiles.end())  {  
+
+  if (std::find(textFiles.begin(), textFiles.end(), extension) != textFiles.end())  {
     // file considered raw text
     return(aFile);
   };
 
-  if (extension == "pdf") {
-    if (callSystem(config.pdfReader, aFile + " " + tmpFile))
-      return(tmpFile);
-  };
-  
-  if (pandocFiles.find(extension) != pandocFiles.end()) {
-    if (callSystem(config.frmReader, " " + aFile + " -f " + pandocFiles[extension] + " -t plain -s -o " + tmpFile))
-      return(tmpFile);
-  };      
+  bool isPdf = (extension == "pdf");
+  bool isPandoc = (pandocFiles.find(extension) != pandocFiles.end());
+  if (!isPdf && !isPandoc)
+    return("NULL");
+
+  // a file name starting with '-' would be read as an option by the converter
+  std::string inFile = aFile;
+  if (inFile.substr(0, 1) == "-")
+    inFile = "." + pathSep + inFile;
+
+  // unique temporary file per call (no fixed, guessable name, no clashes between processes)
+  std::string tmpFile = newTmpFile();
+  if (tmpFile.empty()) {
+    setError(ERR_FILE + ", cannot create temporary file");
+    return("NULL");
+  }
+
+  bool converted = false;
+  if (isPdf)
+    converted = callSystem(config.pdfReader, {inFile, tmpFile});
+  else
+    converted = callSystem(config.frmReader, {inFile, "-f", pandocFiles[extension], "-t", "plain", "-s", "-o", tmpFile});
+
+  if (converted)
+    return(tmpFile);
+
+  removeTmpFile(tmpFile);
   return("NULL");
 }
-   
+
 // ****************************************************************************
-// call command shell with given command
-// aCommand    - command
-// aParameters - parameters 
-// return - true if successfull, may set error
+// create a new, empty temporary file with an unpredictable name
+// return - path of the file, "" if it could not be created
 // ****************************************************************************
-bool callSystem(const std::string &aCommand, const std::string &aParameters) {
-  std::string cmd = aCommand +  " " + aParameters;  
-  int cmdResult =std::system(cmd.c_str());
-  
-  switch (cmdResult) {
-    case 0:
-     return(true);  
-    case ENOENT:
-      setError(ERR_SYSTEM + ", command " + aCommand + " is missing, please install");
-      return(false);  
-      break;
-    default:
-      setError(ERR_SYSTEM + ", shell not found");
-      return(false);  
-      break;
+std::string newTmpFile() {
+  static thread_local std::mt19937_64 rng(std::random_device{}() ^
+    (std::uint64_t)std::chrono::steady_clock::now().time_since_epoch().count());
+  std::error_code ec;
+  std::filesystem::path dir = std::filesystem::temp_directory_path(ec);
+  if (ec)
+    return("");
+
+  for (int attempt = 0; attempt < 100; ++attempt) {
+    std::ostringstream name;
+    name << "scripal-" << std::hex << rng() << ".tmp";
+    std::filesystem::path tmpPath = dir / name.str();
+    // "x": create exclusively, fail if the file (or a planted link) already exists
+    #ifdef WINDOWS
+    FILE* file = _wfopen(tmpPath.wstring().c_str(), L"wbx");
+    #else
+    FILE* file = fopen(tmpPath.string().c_str(), "wbx");
+    #endif
+    if (file != nullptr) {
+      fclose(file);
+      return(tmpPath.string());
+    }
   }
-  return(false);  
-}  
+  return("");
+}
+
+// ****************************************************************************
+// remove a temporary file created by decodeFile()/newTmpFile()
+// aFile     - temporary file
+// aOriginal - original file name, never removed (decodeFile returns it for raw text)
+// ****************************************************************************
+void removeTmpFile(const std::string &aFile, const std::string &aOriginal) {
+  if (aFile.empty() || (aFile == "NULL") || (aFile == aOriginal))
+    return;
+  // only ever delete files created by newTmpFile(): temp directory, "scripal-*.tmp"
+  std::error_code ec;
+  std::filesystem::path tmpPath(aFile);
+  std::string name = tmpPath.filename().string();
+  std::filesystem::path dir = std::filesystem::temp_directory_path(ec);
+  // normalize a trailing separator (Windows returns "...\Temp\")
+  dir = (dir / "x").parent_path();
+  if (ec || (tmpPath.parent_path() != dir) || (name.rfind("scripal-", 0) != 0) || \
+      (name.size() < 4) || (name.substr(name.size() - 4) != ".tmp"))
+    return;
+  std::filesystem::remove(tmpPath, ec);
+}
+
+// ****************************************************************************
+// run an external program directly (no shell), arguments are passed unchanged,
+// so file names cannot inject commands
+// aCommand    - program (name in PATH or path)
+// aArgs       - arguments
+// return - true if the program ran and returned 0, may set error
+// ****************************************************************************
+bool callSystem(const std::string &aCommand, const std::vector<std::string> &aArgs) {
+  Poco::Process::Args args(aArgs.begin(), aArgs.end());
+  int exitCode = -1;
+  try {
+    // stdout is discarded so converters cannot write into the caller's output
+    Poco::Pipe outPipe;
+    Poco::ProcessHandle handle = Poco::Process::launch(aCommand, args, nullptr, &outPipe, nullptr);
+    Poco::PipeInputStream outStream(outPipe);
+    char buffer[4096];
+    while (outStream.read(buffer, sizeof(buffer)) || (outStream.gcount() > 0)) {}
+    exitCode = handle.wait();
+  } catch (const Poco::Exception &except) {
+    setError(ERR_SYSTEM + ", command " + aCommand + " is missing, please install");
+    return(false);
+  }
+
+  if (exitCode == 0)
+    return(true);
+  // Poco's child exits with 72 if the program cannot be started, shells use 127
+  if ((exitCode == 72) || (exitCode == 127))
+    setError(ERR_SYSTEM + ", command " + aCommand + " is missing, please install");
+  else
+    setError(ERR_SYSTEM + ", command " + aCommand + " failed with exit code " + std::to_string(exitCode));
+  return(false);
+}
 
 // ****************************************************************************
 // print all files in path(s) specified

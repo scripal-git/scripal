@@ -624,6 +624,55 @@ static std::vector<TFExmpl> testExamples = {
   {"test"}
 },
 
+// regression tests for version 1.0.6
+{ "task: open range [1900,@] keeps the lower bound",
+  "matchEnd find( int[1900,@] ); loop",
+  "a 1850 b 2000 c 99999",
+  {"2000", "99999"}
+},
+
+{ "task: open range [0,@] excludes negative numbers",
+  "matchEnd find( [0,@] ); loop",
+  "x -42 7.5 3",
+  {"7.5", "3"}
+},
+
+{ "task: lower bound with leading zero [0.5,3]",
+  "matchEnd find( [0.5,3] ); loop",
+  "0.1 0.2 0.7 2 3.5",
+  {"0.7", "2"}
+},
+
+{ "task: hex lower bound with leading zero",
+  "matchEnd find( pure hex[0ff,fff] ); loop",
+  "0x10 0x100",
+  {"100"}
+},
+
+{ "task: pure number embedded in a word",
+  "matchEnd find( pure[0,100] ); loop",
+  "ID45ctx a145b",
+  {"45"}
+},
+
+{ "task: pure hex number not taken from a word",
+  "matchEnd find( pure hex[0,ffff] ); loop",
+  "0x1F but",
+  {"1F"}
+},
+
+{ "task: blank matches tab and line feed",
+  "matchEnd find( 'a' blank 'b' ); loop",
+  "a\t\n b",
+  {"a\t\n b"}
+},
+
+{ "task: words end at line feed and tab",
+  "match find( bow 'I' ); ifMatch matchEnd find( eow ); loop",
+  "x\nInvoice\tIdea",
+  {"Invoice", "Idea"}
+},
+
 
 };
 

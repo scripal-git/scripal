@@ -17,6 +17,16 @@ bool isLetter(char32_t aCodePoint) {
 }
 
 // ****************************************************************************
+// is code point white space (space, tab, line feed, no-break space ...)?
+// aCodePoint - code point
+// return true if white space
+// ****************************************************************************
+bool isWhiteSpace(char32_t aCodePoint) {
+  return((aCodePoint == ' ') || (aCodePoint == '\t') || (aCodePoint == '\n') || (aCodePoint == '\r') || \
+         Poco::Unicode::isSpace(aCodePoint));
+}
+
+// ****************************************************************************
 // is code point alphanumerical? 
 // aCodePoint - code point
 // return true if alphanumerical
@@ -1020,9 +1030,9 @@ isInline bool isClass(char32_t aCodePoint, uint16_t aClass) {
     case CL_NO_ALPHANUM:
       match = !isAlphaNum(aCodePoint); break;
     case CL_WHITE:
-      match = (aCodePoint == ' '); break;
+      match = isWhiteSpace(aCodePoint); break;
     case CL_NO_WHITE:
-      match = (aCodePoint != ' '); break;
+      match = !isWhiteSpace(aCodePoint); break;
     case CL_SENT_END:
       if  (std::find(config.sentenceEnd.begin(), config.sentenceEnd.end(), toString(aCodePoint)) != config.sentenceEnd.end())
          match = true; 
@@ -1032,12 +1042,15 @@ isInline bool isClass(char32_t aCodePoint, uint16_t aClass) {
          match = true; 
       break;
     case CL_SEPARATOR:
-      if  (std::find(config.separators.begin(), config.separators.end(), toString(aCodePoint)) != config.separators.end())
-         match = true; 
+      // white space always separates words, in addition to config.separators
+      if  (isWhiteSpace(aCodePoint) || \
+           (std::find(config.separators.begin(), config.separators.end(), toString(aCodePoint)) != config.separators.end()))
+         match = true;
       break;
     case CL_NO_SEPARATOR:
-      if  (std::find(config.separators.begin(), config.separators.end(), toString(aCodePoint)) == config.separators.end())
-         match = true; 
+      if  (!isWhiteSpace(aCodePoint) && \
+           (std::find(config.separators.begin(), config.separators.end(), toString(aCodePoint)) == config.separators.end()))
+         match = true;
       break;
   };
   return(match);
@@ -1345,12 +1358,14 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
       // no digit or other character used in numbers
       if (index == aIndex)
         return(nPos);
-      if (aAttrs[SP_ATTR_PURE]) {
-        // pure number must have adjacent letter
-        if (isLetter(codePoint))
-          return(nPos);
-      }  
-      
+      // a letter after the number:
+      // - plain numbers may be followed by letters ('123test', '45kg')
+      // - pure decimal numbers are found anywhere embedded ('ID45ctx', 'a145b')
+      // - pure hex/oct/bin numbers not: letters can be digits there, 'b' in 'but' is no number
+      if (aAttrs[SP_ATTR_PURE] && isLetter(codePoint) && \
+          (aAttrs[SP_ATTR_HEX] || aAttrs[SP_ATTR_OCT] || aAttrs[SP_ATTR_BIN]))
+        return(nPos);
+
       break;
     }
     if (advance) {

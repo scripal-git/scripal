@@ -888,6 +888,8 @@ void runUnitTests() {
     unitTestFileSearch();
   if (test == "filereplace")
     unitTestFileReplace();
+  if (test == "fixes")
+    unitTestFixes();
 };
   
 // ****************************************************************************

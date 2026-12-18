@@ -75,6 +75,7 @@ static std::map<char32_t, char32_t> digits = {
 }; 
 
 bool isLetter(char32_t aCodePoint);
+bool isWhiteSpace(char32_t aCodePoint);
 bool isAlphaNum(char32_t aCodePoint);
 bool isDigit(char32_t aCodePoint, bool aAttrs[_SP_ATTR_END]);
 bool textTFNumToNum(const std::string &aString, TFNum &aNum, char32_t aDecimalPoint, char32_t aThousandsSep);

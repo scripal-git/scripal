@@ -74,6 +74,7 @@ std::string ERR_WRONG_OPERAND        = "wrong number or type of operand(s)";
 std::string ERR_EMPTY_OPERAND        = "sub operand(s) missing";
 std::string ERR_BROKEN_RANGE         = "broken range";
 std::string ERR_NUMBER_RANGE         = "number out of range";
+std::string ERR_RANGE_ORDER          = "range start greater than range end";
 std::string ERR_OPD_TYPE             = "unexpected operand type";
 std::string ERR_INVALID_CODE         = "invalid code";
 std::string ERR_UNKNOWN_IDENTIFIER   = "unknown identifier";

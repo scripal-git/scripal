@@ -159,6 +159,7 @@ The number should stand isolated like a word, as in '100 times' or 'I was born i
 To find numbers in phrases use the pure attribute. Example '0xff6a' or 'hgf-300-GHT' etc.
 Here the embedded numbers may be found by using the pure attribute.
 Decimal point in Scripal is always '.', example: 0.355. A decimal point in text to scan is set in the config, may be locale specific.    
+The range start must not be greater than the range end, [10,1] is a compile error. Use @ for an open end, example: [1900,@]   
 special attributes: hex, oct, bin, pure
 
 ## logical operand
@@ -287,7 +288,9 @@ attributes further specify the behaviour of operands
 
 - <b>pure</b>                            : match pure natural number anywhere embedded in phrases or any characters<br>
   <pre>example: match (pure 145)</pre> 
-  will match 'a145b' or '.145.' at the end of a sentence
+  will match 'a145b' or '.145.' at the end of a sentence<br>
+  a pure number consists of digits only: in '7.5' the numbers 7 and 5 are found separately<br>
+  with hex, oct or bin a pure number must not be followed by a letter, since letters may be digits there: 'pure hex' finds '1F' in '0x1F', but not 'b' in 'but'
 
 - <b>hex</b>                             : use hexadecimal format<br>
 (use for number matching only)

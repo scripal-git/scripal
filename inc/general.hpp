@@ -7,6 +7,8 @@
 #ifndef GENERAL_HPP_INCLUDED
 #define GENERAL_HPP_INCLUDED
 
+#include <algorithm>
+#include <cctype>
 #include "definitions.hpp"
 #include "TFScripal.hpp"
 
@@ -152,70 +154,86 @@ class TFFileIterate {
   std::filesystem::directory_iterator* iterator = nullptr;
   std::filesystem::recursive_directory_iterator* iteratorRec = nullptr;
   const std::filesystem::directory_entry* entry = nullptr;
-  bool recursive = false;    
+  bool recursive = false;
   bool error = true;
-  std::string dirExtension = "*";
-  
+  bool started = false;                // false until the first entry has been visited
+  std::string dirExtension = "*";      // lower case, without leading '.' or '*.'
+
   ~TFFileIterate() { delete iterator; delete iteratorRec;};
-  
-  // set path , specify file extensions to scan or '*' for all files and true for recursive dir scans  
+
+  // set path , specify file extensions to scan or '*' for all files and true for recursive dir scans
   TFFileIterate(const std::string &aPath, const std::string &aDirExtension, bool aRecursive) {
     std::error_code ec;
-    if (aDirExtension == "")
+    dirExtension = aDirExtension;
+    // accept "txt", ".txt" and "*.txt"
+    if (dirExtension.substr(0, 2) == "*.")
+      dirExtension.erase(0, 2);
+    else if (dirExtension.substr(0, 1) == ".")
+      dirExtension.erase(0, 1);
+    if (dirExtension == "")
       dirExtension = "*";
-    else  
-      dirExtension = aDirExtension;
+    std::transform(dirExtension.begin(), dirExtension.end(), dirExtension.begin(),
+                   [](unsigned char c){ return((char)std::tolower(c)); });
 
     recursive = aRecursive;
 
     if (recursive)
-      iteratorRec = new std::filesystem::recursive_directory_iterator(aPath, ec);
-    else 
-      iterator = new std::filesystem::directory_iterator(aPath, ec);
+      iteratorRec = new std::filesystem::recursive_directory_iterator(aPath,
+                          std::filesystem::directory_options::skip_permission_denied, ec);
+    else
+      iterator = new std::filesystem::directory_iterator(aPath,
+                          std::filesystem::directory_options::skip_permission_denied, ec);
 
     error = (ec.value() != 0);
   };
-  
+
+  // does the file have the requested extension? (compare the real extension, not any part of the path)
+  bool extensionMatches(const std::filesystem::path &aPath) {
+    if (dirExtension == "*")
+      return(true);
+    std::string ext = aPath.extension().string();
+    if (ext.substr(0, 1) == ".")
+      ext.erase(0, 1);
+    std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c){ return((char)std::tolower(c)); });
+    return(ext == dirExtension);
+  }
+
+  // move to the next file (the first call yields the first file), error = true at the end
   void iterate() {
     std::error_code ec;
-    ec.clear();
     entry = nullptr;
-    bool found = false;
- 
-    if (error) 
+
+    if (error)
       return;
-      
-    while (!found) {
+
+    while (true) {
+      ec.clear();
       if (recursive) {
-        iteratorRec->increment(ec);
-        if (end(*iteratorRec) == *iteratorRec) {
-          error = true; 
+        if (started)
+          iteratorRec->increment(ec);
+        if ((ec.value() != 0) || (*iteratorRec == end(*iteratorRec))) {
+          error = true;
+          return;
         }
-      } else { 
-        iterator->increment(ec); 
-        if (end(*iterator) == *iterator) {
-          error = true; 
-        }
-      };
-      
-      if (ec.value() != 0) 
-        error = true;
-      
-      if (error) 
-        return;
-    
-      if (recursive) 
         entry = &**iteratorRec;
-      else   
+      } else {
+        if (started)
+          iterator->increment(ec);
+        if ((ec.value() != 0) || (*iterator == end(*iterator))) {
+          error = true;
+          return;
+        }
         entry = &**iterator;
-        
-      if(entry->is_directory())
+      };
+      started = true;
+
+      std::error_code ecType;
+      if (entry->is_directory(ecType) || !entry->is_regular_file(ecType))
         continue;
-        
-      std::string fileName = entry->path().string();
-      if (( fileName.find("." + dirExtension) !=  nPos) || (dirExtension == "*")) 
-        found = true;        
-    };    
+
+      if (extensionMatches(entry->path()))
+        return;
+    };
   };
 };
 
@@ -263,9 +281,11 @@ std::string examplesToJSON(const std::vector<TFExmpl> aExamples, int aEncoding);
 void encodeResults(const std::string &aOrgText, const std::string &aUTF8Text, TFScripal& aObj, int aEncoding);
 
 std::string decodeFile(const std::string &aFile);
+std::string newTmpFile();
+void removeTmpFile(const std::string &aFile, const std::string &aOriginal = "");
 void initConfig(const std::string aPath, int aEncoding = ENC_DEFAULT);
 
-bool callSystem(const std::string &aCommand, const std::string &aParameters);
+bool callSystem(const std::string &aCommand, const std::vector<std::string> &aArgs);
 void resetTime();
 std::chrono::time_point<std::chrono::steady_clock> recTime() ;
 std::size_t printTime( std::chrono::time_point<std::chrono::steady_clock> aSTime);
