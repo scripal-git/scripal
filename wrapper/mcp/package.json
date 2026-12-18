@@ -2,7 +2,7 @@
   "name": "scripal-mcp",
   "version": "0.1.0",
   "mcpName": "io.github.scripal-git/scripal",
-  "description": "MCP server for Scripal: lets AI agents find numbers in ranges, match patterns, find similar words and compare text, deterministically and fast.",
+  "description": "Exact number-range, pattern and fuzzy text matching for AI agents. A readable regex alternative.",
   "main": "src/index.js",
   "bin": {
     "scripal-mcp": "src/index.js"

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.scripal-git/scripal",
+  "description": "Exact number-range, pattern and fuzzy text matching for AI agents. A readable regex alternative.",
+  "repository": {
+    "url": "https://github.com/scripal-git/scripal",
+    "source": "github",
+    "id": "828205321",
+    "subfolder": "wrapper/mcp"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "scripal-mcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "SCRIPAL_MCP_ROOTS",
+          "description": "Restrict file access to these folders (separated by : on Linux, ; on Windows)",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "SCRIPAL_LIB",
+          "description": "Path to your own libscripal.so, or the folder containing scripal.dll",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "filepath"
+        },
+        {
+          "name": "SCRIPAL_CONFIG",
+          "description": "Path to a Scripal config file",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "filepath"
+        }
+      ]
+    }
+  ]
+}
