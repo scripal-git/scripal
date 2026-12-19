@@ -1,86 +1,75 @@
 #!/bin/bash
 
-## build Scripal Linux packages 
+## build Scripal Linux packages
+##
+## usage: ship/ship.sh          (from any directory, do NOT use sudo)
+## output: ship/<version>/  - deb for Ubuntu and Debian, rpm for Fedora,
+##                            scripal-so-linux-x64.tar.xz for the npm package
+## needs:  cmake, fpm (gem install fpm), rpmbuild (package rpm)
 
-# build static versions
-cmake -S . -B ../cmake-build -D CMAKE_BUILD_TYPE=Release
-cmake --build ../cmake-build --target scripal a_scripal so_scripal
+set -euo pipefail
+umask 022
 
-# set parameters
-version=$(grep -Po '(?<=\bVERSION  = ")\d+(\.\d+)*' ../inc/definitions.hpp)
-parms="--exclude-file ship.sh -n scripal --license BSL -v $version -m scripal@test.de -C ./build"
-description1='--description "generic processor to search, match and manipulate text or text files"' 
-eval "description=($description1)" 
-echo $description
+shipDir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+rootDir="$(dirname "$shipDir")"
+cmakeDir="$rootDir/cmake-build"
 
-# remove packages
-rm -f *.deb
-rm -f *.rpm
+if [ "$(id -u)" -eq 0 ]; then
+  echo "do not run ship.sh with sudo, files would end up owned by root" >&2
+  exit 1
+fi
+if ! fpm --version >/dev/null 2>&1; then
+  echo "fpm does not run with the installed Ruby, reinstall it: sudo gem install fpm" >&2
+  exit 1
+fi
+if ! command -v rpmbuild >/dev/null; then
+  echo "rpmbuild is missing, install it: sudo apt install rpm" >&2
+  exit 1
+fi
 
-# create directories for Linux distro
-rm -fr ./build
-mkdir -p ./build
-mkdir -p ./build/usr
-mkdir -p ./build/usr/bin
-mkdir -p ./build/usr/lib
-mkdir -p ./build/usr/lib/scripal
-mkdir -p ./build/usr/lib/scripal/wrapper
-mkdir -p ./build/usr/lib/scripal/test
-mkdir -p ./build/usr/include
-mkdir -p ./build/usr/include/scripal
+version=$(grep -Po '(?<=\bVERSION  = ")\d+(\.\d+)*' "$rootDir/inc/definitions.hpp")
+outDir="$shipDir/$version"
+mkdir -p "$outDir"
+echo "building Scripal $version into $outDir"
 
-# copy files
-cp -f ../cmake-build/*.a ./build/usr/lib/scripal
-cp -f ../cmake-build/*.so ./build/usr/lib/scripal
-cp -fra ../wrapper/* ./build/usr/lib/scripal/wrapper
-rm -fr ./build/usr/lib/scripal/wrapper/js/node_modules
-cp -f ../scripal ./build/usr/bin
-cp -f ../inc/* ./build/usr/include/scripal
-cp -rf ../test/* ./build/usr/lib/scripal/test
-chown -R root:root ./build
-chmod -R ugo+rw ./build/usr/lib/scripal/wrapper
+# build release versions, one target at a time:
+# scripal/scripal_d and so_scripal/so_scripal_d write the same file and break parallel builds
+cmake -S "$cmakeDir" -B "$cmakeDir" -D CMAKE_BUILD_TYPE=Release
+for target in scripal a_scripal so_scripal; do
+  cmake --build "$cmakeDir" --target "$target"
+done
 
-# Ubuntu version 25_x
-#fpm -s dir -t deb -p "scripal.ubuntu.25_${version}_amd64.deb" -a x86_64 $parms "${description[@]}" --depends libpocofoundation100 \
-#  --depends libpocoutil100 --depends libpocojson100 --depends libpocoencodings100 \
-#  --depends libpocozip100  --depends pandoc --depends poppler-utils ./
+# stage the package tree in a temporary directory
+stage="$(mktemp -d)"
+trap 'rm -rf "$stage"' EXIT
+root="$stage/root"
+lib="$root/usr/lib/scripal"
+mkdir -p "$root/usr/bin" "$lib" "$root/usr/include/scripal"
 
-# Ubuntu version 24_10
-#fpm -s dir -t deb -p "scripal.ubuntu.24.10_${version}_amd64.deb" -a x86_64 $parms "${description[@]}" --depends libpocofoundation100 \
-#  --depends libpocoutil100 --depends libpocojson100 --depends libpocoencodings100 \
-#  --depends libpocozip100  --depends pandoc --depends poppler-utils ./
+cp "$cmakeDir/libscripal.a" "$cmakeDir/libscripal.so" "$lib"
+cp "$rootDir/scripal" "$root/usr/bin"
+cp "$rootDir"/inc/* "$root/usr/include/scripal"
+# only files tracked by git, no test output, node_modules, obj or __pycache__
+(cd "$rootDir" && git ls-files -z -- wrapper test | xargs -0 cp --parents -t "$lib")
+chmod -R go-w "$root"
+chmod -R ugo+rw "$lib/wrapper"
 
-# Ubuntu version 24_04 
-#fpm -s dir -t deb -p "scripal.ubuntu.24.04_${version}_amd64.deb" -a x86_64 $parms "${description[@]}" --depends libpocofoundation80t64 \
-#  --depends libpocoutil80t64 --depends libpocojson80t64 --depends libpocoencodings80t64 \
-#  --depends libpocozip80t64  --depends pandoc --depends poppler-utils ./
+parms=(-s dir -a x86_64 -n scripal -v "$version" --license BSL -m scripal@test.de
+       --description "generic processor to search, match and manipulate text or text files"
+       --depends pandoc --depends poppler-utils --force -C "$root")
+debParms=(-t deb --deb-user root --deb-group root)
 
-# Ubuntu version 22_x
-#fpm -s dir -t deb -p "scripal.ubuntu.22_${version}_amd64.deb" -a x86_64 $parms "${description[@]}" --depends libpocofoundation80 \
-#  --depends libpocoutil80 --depends libpocojson80 --depends libpocoencodings80 \
-#  --depends libpocozip80  --depends pandoc --depends poppler-utils ./
+# Ubuntu and Debian
+fpm "${parms[@]}" "${debParms[@]}" -p "$outDir/scripal.ubuntu_${version}_amd64.deb" .
+fpm "${parms[@]}" "${debParms[@]}" -p "$outDir/scripal.debian_${version}_amd64.deb" .
 
-# Debian 
-#fpm -s dir -t deb -p "scripal.debian.11.12_${version}_amd64.deb" -a x86_64 $parms "${description[@]}" \
-#  --depends libpocofoundation70 --depends libpocoutil70 --depends libpocojson70 --depends libpocoencodings70 \
-#  --depends libpocozip70 --depends pandoc --depends poppler-utils ./
+# Fedora/RedHat use /usr/lib64
+mv "$root/usr/lib" "$root/usr/lib64"
+fpm "${parms[@]}" -t rpm --rpm-user root --rpm-group root --rpm-auto-add-directories --rpm-use-file-permissions \
+  -p "$outDir/scripal.fedora.${version}.x84_64.rpm" .
 
-# Fedora
-#fpm -s dir -t rpm -p "scripal.fedora.${version}.x84_64.rpm" -a x86_64 $parms "${description[@]}" --rpm-auto-add-directories --rpm-use-file-permissions --rpm-use-file-permissions \
-#  --depends poco-foundation --depends poco-util --depends poco-json --depends poco-encodings --depends poco-zip --depends poppler-utils --depends pandoc ./
+# library archive the npm package downloads from the GitHub release
+tar -cJf "$outDir/scripal-so-linux-x64.tar.xz" --owner=0 --group=0 -C "$cmakeDir" libscripal.so
 
-# Ubuntu 
-fpm -s dir -t deb -p "scripal.ubuntu_${version}_amd64.deb" -a x86_64 $parms "${description[@]}" \
-  --depends pandoc --depends poppler-utils ./
-
-# Debian 
-fpm -s dir -t deb -p "scripal.debian_${version}_amd64.deb" -a x86_64 $parms "${description[@]}" \
-  --depends pandoc --depends poppler-utils ./
-
-# change /usr/lib/scripal to /usr/lib64/scripal on Fedora/RedHat 
-mv -f ./build/usr/lib ./build/usr/lib64
-
-# Fedora
-sudo fpm -s dir -t rpm -p "scripal.fedora.${version}.x84_64.rpm" -a x86_64 $parms "${description[@]}" \
-  --rpm-auto-add-directories --rpm-use-file-permissions \
-  --depends poppler-utils --depends pandoc  ./
+echo "done:"
+ls -l "$outDir"
