@@ -10,7 +10,7 @@ It's a multi-purpose text processor.
 
 You can find numbers and number ranges easily, also embedded in IDs, dates etc.
 No more hassling with non-intuitive RegEx phrases.
-Find stand-alone numbers and numbers with units like 45kg; use the keyword "pure" for numbers embedded after letters, as in ID45ctx.
+Find stand-alone numbers and numbers with units like 45kg; use the keyword "embedded" for numbers inside words, as in ID45ctx or A17.
 run **node testnum.js** for examples. 
 'testnum.js' is stored in your **node_modules/scripal** folder.
 
@@ -32,7 +32,7 @@ scripal.baseInit(lpath);
 scripal.clearErr();
 scripal.setEncoding(scripal.ENC_UTF8);
 
-let obj = new scripal.TFScripal("source", "match find( pure hex [1,ff00] )");
+let obj = new scripal.TFScripal("source", "match find( embedded hex [1,ff00] )");
 
 let result = obj.match("Look for number 0x01e6 but not 0x12ffe.");
 
@@ -48,13 +48,13 @@ Run **node test.js** and **node testnum.js** in the scripal folder.
 
 match hex number in the range 0001-ff00
 
-match find( pure hex [1,ff00] )
+match find( embedded hex [1,ff00] )
 
 -----------------------------------------------------
 
 match binary number in the range 0001-1110
 
-match find( pure bin [1,1110] )
+match find( embedded bin [1,1110] )
 
 -----------------------------------------------------
 
@@ -78,20 +78,20 @@ matchEnd find( 'ATX-4-' int[103,206] ); loop
 
 find specific number formats, here all IPv4 addresses
 
-matchEnd find( pure[0,255] '.' pure[0,255] '.' pure[0,255] '.' pure[0,255]); loop
+matchEnd find( embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] '.' embedded[0,255]); loop
 
 -----------------------------------------------------
 
 match time range from 2020.07.14 8:10 to 8:14
 2020.7.14 , 2020.07.14, 08:10, 8:11 etc. 
 
-match (pure 2020 '.' pure 7 '.'  pure 14 blank pure 8 ':' int [10,14]) 
+match (embedded 2020 '.' embedded 7 '.'  embedded 14 blank embedded 8 ':' int [10,14]) 
 
 -----------------------------------------------------
 
 match all dates from 1900 on with a certain! accuracy
 
-matchEnd find( pure [1900,@] '.' pure [1,12] '.' pure [1,31] ); loop
+matchEnd find( embedded [1900,@] '.' embedded [1,12] '.' embedded [1,31] ); loop
 
 -----------------------------------------------------
 

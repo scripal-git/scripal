@@ -420,9 +420,9 @@ function numberPattern({ min, max, kind = "any", embedded = false }) {
     throw new InputError(`min (${lo}) is greater than max (${hi})`);
   }
   const attrs = [];
-  if (embedded) attrs.push("pure");
+  if (embedded) attrs.push("embedded");
   if (kind !== "any") attrs.push(kind);
-  // Scripal 1.0.5 ignores the lower bound of open ranges like [1900,@], and has no -@,
+  // Scripal has no -@ for an open lower end (and 1.0.5 ignored the lower bound of [x,@]),
   // so open ends are replaced by large finite bounds.
   const BIG = { any: "1e300", int: "9007199254740991", hex: "1fffffffffffff", oct: "377777777777777777", bin: "1".repeat(53) }[kind];
   const lower = lo !== undefined ? lo : (kind === "any" || kind === "int" ? "-" + BIG : "0");

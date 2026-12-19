@@ -74,7 +74,7 @@ namespace Scripal {
 const std::string VERSION  = "1.0.6";
 // V_1.0.6
 // security and logic fixes: no shell in callSystem, unique temp files, open ranges [x,@],
-// leading-zero lower bounds, pure numbers, tag after matchEnd, white space, file search iterator
+// leading-zero lower bounds, embedded numbers (keyword 'pure' renamed to 'embedded'), tag after matchEnd, white space, file search iterator
 // V_1.0.4
 // node JS package
 
@@ -172,7 +172,7 @@ enum TFBlockID        { _SP_BLOCK_BEGIN = _SP_LOGIC_END + 1, SP_BLOCK_SPACE, SP_
                         _SP_BLOCK_END };  // leave end marker at end!
 
 // attributes
-enum TFAttributeID    {  SP_ATTR_NOCASE, SP_ATTR_NOT,  SP_ATTR_INT, SP_ATTR_PURE, SP_ATTR_HEX, SP_ATTR_OCT, SP_ATTR_BIN, SP_ATTR_LANNUM, \
+enum TFAttributeID    {  SP_ATTR_NOCASE, SP_ATTR_NOT,  SP_ATTR_INT, SP_ATTR_EMBEDDED, SP_ATTR_HEX, SP_ATTR_OCT, SP_ATTR_BIN, SP_ATTR_LANNUM, \
                          SP_ATTR_AT, SP_ATTR_SKIP, SP_ATTR_TEST, SP_ATTR_TRY, SP_ATTR_LAST, SP_ATTR_NOTLAST, SP_ATTR_UNLESS, \
                         _SP_ATTR_END };  // leave end marker at end!
 
@@ -353,7 +353,7 @@ const std::vector<TFIndentifier> identifiers = { \
   {SP_GRAMMAR_OPD, SP_BLOCK_BOMARK, "bomark"}, {SP_GRAMMAR_OPD, SP_BLOCK_MOVE, "move"},  \
   \
   {SP_GRAMMAR_ATTR,  SP_ATTR_NOCASE, "~"}, {SP_GRAMMAR_ATTR,  SP_ATTR_NOT, "!"}, \
-  {SP_GRAMMAR_ATTR,  SP_ATTR_INT, "int"}, {SP_GRAMMAR_ATTR,  SP_ATTR_PURE, "pure"}, \
+  {SP_GRAMMAR_ATTR,  SP_ATTR_INT, "int"}, {SP_GRAMMAR_ATTR,  SP_ATTR_EMBEDDED, "embedded"}, \
   {SP_GRAMMAR_ATTR,  SP_ATTR_HEX, "hex"}, {SP_GRAMMAR_ATTR,  SP_ATTR_OCT, "oct"}, {SP_GRAMMAR_ATTR,  SP_ATTR_BIN, "bin"}, \
   {SP_GRAMMAR_ATTR,  SP_ATTR_AT, "at"}, {SP_GRAMMAR_ATTR,  SP_ATTR_SKIP, "skip"}, {SP_GRAMMAR_ATTR,  SP_ATTR_TEST, "test"},  \
   {SP_GRAMMAR_ATTR,  SP_ATTR_TRY, "try"}, {SP_GRAMMAR_ATTR,  SP_ATTR_LAST, "last"}, {SP_GRAMMAR_ATTR,  SP_ATTR_NOTLAST, "notlast"}, {SP_GRAMMAR_ATTR,  SP_ATTR_UNLESS, "unless"}, \

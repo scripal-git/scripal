@@ -8,7 +8,7 @@ Language models are bad at exact work on text: they miss numbers, guess at range
 |---|---|---|
 | integers 380–1400 | `\b(3[8-9][0-9]\|[4-9][0-9]{2}\|1[0-3][0-9]{2}\|1400)\b` | `int[380,1400]` |
 | IDs ATX-103 … ATX-206 | *(left as an exercise)* | `'ATX-' int[103,206]` |
-| IPv4 addresses | 80+ characters | `pure[0,255] '.' pure[0,255] '.' pure[0,255] '.' pure[0,255]` |
+| IPv4 addresses | 80+ characters | `embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] '.' embedded[0,255]` |
 
 With this server, an agent can answer questions like these exactly, with line and column for every hit:
 
@@ -163,11 +163,9 @@ matchEnd find( [1000,5000] ); loop
 - **Node.js too old:** run `node --version`; you need 18 or newer.
 - **Test it without an AI:** `npx @modelcontextprotocol/inspector npx -y scripal-mcp` opens a web page where you can call each tool by hand.
 
-## Known limitations (Scripal 1.0.5)
+## Requirements and limitations
 
-- `[min,@]` (open upper bound) ignores `min`. `scripal_find_numbers` works around this. In your own patterns, use a large number instead of `@`.
-- `pure` finds numbers that come after letters or symbols (`A17`, `#45`), but not numbers followed by letters (`ID45ctx`).
-- `tag 'x'` labels the results stored after it, so put it before `matchEnd`.
+- Needs the Scripal library 1.0.6 or newer (the `embedded` keyword, fixed open ranges `[min,@]` and `tag` after `matchEnd`).
 - The native library is available for Linux x64 and Windows x64 only.
 
 ## Development

@@ -107,7 +107,7 @@ function createServer() {
       "Scripal is a readable regex alternative that understands numbers and ranges. Typical pattern: " +
       "matchEnd find( OPERANDS ); loop. Examples: matchEnd find( int[380,1400] ); loop | " +
       "matchEnd find( 'ATX-' int[103,206] ); loop | " +
-      "matchEnd find( pure[0,255] '.' pure[0,255] '.' pure[0,255] '.' pure[0,255] ); loop (IPv4) | " +
+      "matchEnd find( embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] ); loop (IPv4) | " +
       "matchEnd find( any( ~'city' ~'town' ) ); loop. Call scripal_syntax_guide for the full syntax. " +
       "Set debug=true to get an execution trace.",
     inputSchema: {

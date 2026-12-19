@@ -25,7 +25,7 @@ A pattern is a small program run left to right over the text. Statements end wit
 - match OPD        match at the current position, keep the result open (to extend it)
 - matchEnd OPD     match and store the result
 - end              store the open result up to the end of the last match
-- tag 'label'      label the results stored after it; put it BEFORE matchEnd: tag 'id'; matchEnd find( ... ); loop
+- tag 'label'      label the result just stored: matchEnd find( ... ); tag 'id'; loop  (before matchEnd: labels the next results)
 - loop             repeat from the start (or the preceding { } block) until end of text
 - ifMatch S | ifNomatch S | else S    conditionals; S may be a { } block
 - name #x#         remember the result as name #x#, reuse it later as an operand: find( #x# )
@@ -35,11 +35,10 @@ A pattern is a small program run left to right over the text. Statements end wit
 - 'text' "text" \`text\`   literal text           ~'text'  ignore case
 - 380                      a number (as a whole word)
 - [1,200]                  any number in range (ints and decimals)
-- [1900,@]                  @ = infinity, BUT in Scripal 1.0.5 '@' makes the lower bound be ignored:
-                           write a large number instead, e.g. int[1900,9007199254740991]
+- [1900,@]                 @ = infinity: every number from 1900 on
 - int[-200,200]            integers only
-- pure[0,255]              numbers attached to a prefix: A17, #45, 0x1F (not ones followed by letters)
-- hex[1,ff00] oct[..] bin[..]   number bases; combine: pure hex[1,ff00]
+- embedded[0,255]          digits anywhere, also inside words: A17, ID45ctx, #45, hgf-300-GHT (no decimal point)
+- hex[1,ff00] oct[..] bin[..]   number bases; combine: embedded hex[1,ff00]
 - word letter digit char char[65,90] space blank(all whitespace) eol
 - bow eow bos eos bol bot eot   begin/end of word, sentence, line, text (positions only)
 - #name#                   text remembered with the name operator
@@ -71,16 +70,16 @@ unless 'x' (only if not preceded by x) | last / notlast (condition for the last 
 - integers 100..200 ............ matchEnd find( int[100,200] ); loop
 - any numbers 1..200 (incl. 7.5)  matchEnd find( [1,200] ); loop
 - negative range ................ matchEnd find( int[-100,-10] ); loop
-- numbers after a prefix (A17) .. matchEnd find( pure[0,9999] ); loop
-- hex 0001..ff00 in 0x01e6 ...... matchEnd find( pure hex[1,ff00] ); loop
+- numbers after a prefix (A17) .. matchEnd find( embedded[0,9999] ); loop
+- hex 0001..ff00 in 0x01e6 ...... matchEnd find( embedded hex[1,ff00] ); loop
 - IDs ATX-4-103..ATX-4-206 ...... matchEnd find( 'ATX-4-' int[103,206] ); loop
-- IPv4 addresses ................ matchEnd find( pure[0,255] '.' pure[0,255] '.' pure[0,255] '.' pure[0,255] ); loop
-- dates 1900-2099 (y.m.d) ....... matchEnd find( pure[1900,2099] '.' pure[1,12] '.' pure[1,31] ); loop
+- IPv4 addresses ................ matchEnd find( embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] ); loop
+- dates 1900-2099 (y.m.d) ....... matchEnd find( embedded[1900,2099] '.' embedded[1,12] '.' embedded[1,31] ); loop
 - US phone (123) 456-7890 ....... matchEnd find( '(' repeat[3]( digit ) ') ' repeat[3]( digit ) '-' repeat[4]( digit ) ); loop
 - words starting with 'a' ....... match find( bow 'a' ); ifMatch matchEnd find( eow ); loop
 - any of several words .......... matchEnd find( any( ~'city' ~'town' ) ); loop
 - 'bee' unless after 'honey ' ... matchEnd find( unless 'honey ' 'bee' ); loop
-- label results ................. tag 'digit'; matchEnd find( int[1,9] ); loop
+- label results ................. matchEnd find( int[1,9] ); tag 'digit'; loop
 - split on space/comma/dot ...... match find( any(' ' ',' '.') ); ifMatch end; loop      (use with scripal_split)
 
 ## Results
@@ -90,7 +89,7 @@ Byte positions are inclusive [first byte, last byte] in UTF-8; -1 means "open"/n
 ## Tips
 - Numbers are matched as numbers, not digits: int[380,1400] does NOT match 1401 or 13800. No digit-by-digit regex needed.
 - A bare number/range matches numbers not preceded by a letter; letters may follow (45 in '45kg', 7.5 in '7.5kg').
-  Use pure for numbers right after letters/symbols (A17, #45).
+  Use embedded for numbers inside words or after letters/symbols (A17, ID45ctx, #45).
 - Use scripal_check_pattern with a sample text and debug=true to see how a pattern executes step by step.
 `;
 

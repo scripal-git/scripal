@@ -583,8 +583,8 @@ isInline void TFScripal::matchNumbers(TFOperand& aOpd)  {
 
   // find start of number
   curBegin = posPtr; 
-  // pure numbers ignore a sign if no negative numbers are searched: '300' in 'hgf-300-GHT' for pure[0,1000]
-  bool noSign = aOpd.attrs[SP_ATTR_PURE] && (aOpd.values[0] >= 0);
+  // embedded numbers ignore a sign if no negative numbers are searched: '300' in 'hgf-300-GHT' for embedded[0,1000]
+  bool noSign = aOpd.attrs[SP_ATTR_EMBEDDED] && (aOpd.values[0] >= 0);
   curEnd = findNumber(text, posPtr, true, aOpd.attrs, noSign);
   
   if (curEnd != nPos) {

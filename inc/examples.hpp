@@ -71,7 +71,7 @@ static std::vector<TFExmpl> userExamples = {
 { "task: match hex number in the range 0001-ff00\n"
   "how:  specify hex attribute and number range",
   
-  "match ( pure hex [1,ff00] )",
+  "match ( embedded hex [1,ff00] )",
   
   "fe78",
 
@@ -95,10 +95,10 @@ static std::vector<TFExmpl> userExamples = {
 // ***********************************************************************************\n
 
 { "task: match time range from 2020.07.14 8:10 to 8:14\n"
-  "how:  match pure number 2020 followed by . 7 . 14 spaces 8 : and numbers in the range 10-14\n"
-  "      use pure numbers instead of int otherwise 2020.xx would be seen as a float number",
+  "how:  match embedded number 2020 followed by . 7 . 14 spaces 8 : and numbers in the range 10-14\n"
+  "      use embedded numbers instead of int otherwise 2020.xx would be seen as a float number",
   
-  "match ( pure 2020 '.' pure 7 '.'  pure 14 blank pure 8 ':' int [10,14] )",
+  "match ( embedded 2020 '.' embedded 7 '.'  embedded 14 blank embedded 8 ':' int [10,14] )",
   
   "2020.7.14 8:10",
 
@@ -108,10 +108,10 @@ static std::vector<TFExmpl> userExamples = {
 // ***********************************************************************************\n
 
 { "task: match all dates from 1900 on with a certain accuracy\n"
-  "how:  find pure number 1900..infinity followed by '.' [1..12] '.' [1.31]\n"
-  "      use pure numbers instead of int otherwise 1900.1 would be seen as a float number!",
+  "how:  find embedded number 1900..infinity followed by '.' [1..12] '.' [1.31]\n"
+  "      use embedded numbers instead of int otherwise 1900.1 would be seen as a float number!",
   
-  "matchEnd find( pure [1900,@] '.' pure [1,12] '.' pure [1,31] )\n"
+  "matchEnd find( embedded [1900,@] '.' embedded [1,12] '.' embedded [1,31] )\n"
   "loop",
   
   "Find dates like 2020.12.30 or 2021.01.14 but not numbers like 12344.23 or 12344.23.12",
@@ -123,7 +123,7 @@ static std::vector<TFExmpl> userExamples = {
 
 { "task: find dates with higher accuracy between 1900-01-01 and 1999-12-31 in this format\n"
   "      a leap year is not taken into account\n"    
-  "how:  find at (without storing) pure number 1900..1999 and digits in the form dd-dd\n"
+  "how:  find at (without storing) embedded number 1900..1999 and digits in the form dd-dd\n"
   "      if matched reset result, store year and test for month's ranges",
 
   "match at find( int[1900,1999] '-' digit digit '-' digit digit ) \n"
@@ -155,11 +155,11 @@ static std::vector<TFExmpl> userExamples = {
 // ***********************************************************************************\n
 
 { "task: todo: find entire sentence holding a date + time\n"
-  "how:  find begin of sentence, find pure numbers according to date format used in your country\n"
+  "how:  find begin of sentence, find embedded numbers according to date format used in your country\n"
   "      if found -> find end of sentence\n",
 
   "match find (bos letter) \n"
-  "ifMatch match find( break( eos ) pure [1900,@] '.' pure [1,12] '.' pure [1,31] blank pure [0,23] ':' pure [0,59] ':' pure [0,59] )\n"
+  "ifMatch match find( break( eos ) embedded [1900,@] '.' embedded [1,12] '.' embedded [1,31] blank embedded [0,23] ':' embedded [0,59] ':' embedded [0,59] )\n"
   "ifMatch { \n"
   "  match find( eos ) \n"
   "  end \n"
@@ -593,9 +593,9 @@ static std::vector<TFExmpl> userExamples = {
 // ***********************************************************************************\n
 
 { "task: find all IPv4 addresses\n"
-  "how:  find bundles of pure numbers in range 0.255 followed by '.'",
+  "how:  find bundles of embedded numbers in range 0.255 followed by '.'",
 
-  "matchEnd find( pure[0,255] '.' pure[0,255] '.' pure[0,255] '.' pure[0,255] ) \n"
+  "matchEnd find( embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] ) \n"
   "loop",
 
   "128.0.1.1, 45.6.7.9, 255.255.255.0 and 0.0.0.0, but not 1234.5.7.4, 66.89.56.2222 or 257.45.232.4",
@@ -606,14 +606,14 @@ static std::vector<TFExmpl> userExamples = {
 // ***********************************************************************************\n
 
 { "task: find all IPv6 addresses\n"
-  "how:  look for start (at) pure hex number or ':' preceded by space, ',' or bos for start of IP\n"
-  "      look for pure hex number or ':' , match only hex number but break on ':::', loop for more\n"
+  "how:  look for start (at) embedded hex number or ':' preceded by space, ',' or bos for start of IP\n"
+  "      look for embedded hex number or ':' , match only hex number but break on ':::', loop for more\n"
   "      'match at' only sets position pointer to begin of match but no result",
 
-  "match at find( any( space ',' bos ) any( pure hex[0,65535] ':' ))\n"
+  "match at find( any( space ',' bos ) any( embedded hex[0,65535] ':' ))\n"
   "ifMatch { \n"
-  "  match at find( any( pure hex[0,65535] ':'))\n"
-  "  match every( break( ':::' ) pure hex[0,65535] break( ':::' ) ':' ) \n"
+  "  match at find( any( embedded hex[0,65535] ':'))\n"
+  "  match every( break( ':::' ) embedded hex[0,65535] break( ':::' ) ':' ) \n"
   "  ifMatch end \n"
   "}\n"
   "loop" ,
@@ -766,7 +766,7 @@ static std::vector<TFExmpl> userExamples = {
   "ifMatch match find( break('{') '\"cat\": \"127.0.4.1\"' ) \n"
   "ifMatch match find( break('{') '\"bites\": 0') \n"
   "ifMatch match find( break('{') '\"status\": ' 0) \n"
-  "ifMatch match find( break('{') '\"url\": ''\"' pure[0,255] '.' pure[0,255] '.' pure[0,255] '.' pure[0,255] ) \n"
+  "ifMatch match find( break('{') '\"url\": ''\"' embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] ) \n"
   "ifMatch match find( break('{') '}' ) \n"
   "ifMatch end\n" 
   "else reset\n"
@@ -799,7 +799,7 @@ static std::vector<TFExmpl> userExamples = {
   "      advance chars as long as not condition looked for with repeat[@] (!condition char)",
   
   "match find ('element' all(digit) ': {')\n"
-  "ifMatch match find( break('{') '\"cat\": \"127.0.4.1\"' repeat[@](!'\"bites' char) '\"bites\": ' 0 repeat[@](!'\"status\"' char) '\"status\": ' 0 repeat[1,@](!'\"url\"' char) '\"url\": ' '\"' pure[0,255] '.' repeat[@](!'}' char) '}') \n"
+  "ifMatch match find( break('{') '\"cat\": \"127.0.4.1\"' repeat[@](!'\"bites' char) '\"bites\": ' 0 repeat[@](!'\"status\"' char) '\"status\": ' 0 repeat[1,@](!'\"url\"' char) '\"url\": ' '\"' embedded[0,255] '.' repeat[@](!'}' char) '}') \n"
   "ifMatch end; else reset\n"
   "loop",
   

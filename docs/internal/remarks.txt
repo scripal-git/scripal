@@ -11,7 +11,7 @@ https://visualstudio.microsoft.com/
 ****************************
 test cases
 
-/opt/scripal/scripal "match find('0x' pure hex[0, ffffffffff]);ifmatch end; loop;" -b /opt/logs/BGL.log -t
+/opt/scripal/scripal "match find('0x' embedded hex[0, ffffffffff]);ifmatch end; loop;" -b /opt/logs/BGL.log -t
 
 /opt/scripal/scripal  "match skip find( any(eos space ',') ); ifMatch { match (repeat[3,@] (any(letter digit)) '@' letter); ifMatch { match find( any( ',' space eol eos )); endlast }}; loop;" -b ./test/test.txt -t
 

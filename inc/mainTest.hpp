@@ -644,31 +644,31 @@ static std::vector<TFExmpl> testExamples = {
 },
 
 { "task: hex lower bound with leading zero",
-  "matchEnd find( pure hex[0ff,fff] ); loop",
+  "matchEnd find( embedded hex[0ff,fff] ); loop",
   "0x10 0x100",
   {"100"}
 },
 
-{ "task: pure number embedded in a word",
-  "matchEnd find( pure[0,100] ); loop",
+{ "task: embedded number embedded in a word",
+  "matchEnd find( embedded[0,100] ); loop",
   "ID45ctx a145b",
   {"45"}
 },
 
-{ "task: pure hex number not taken from a word",
-  "matchEnd find( pure hex[0,ffff] ); loop",
+{ "task: embedded hex number not taken from a word",
+  "matchEnd find( embedded hex[0,ffff] ); loop",
   "0x1F but",
   {"1F"}
 },
 
-{ "task: pure ignores the sign if no negative numbers are searched",
-  "matchEnd find( pure[0,1000] ); loop",
+{ "task: embedded ignores the sign if no negative numbers are searched",
+  "matchEnd find( embedded[0,1000] ); loop",
   "hgf-300-GHT 5-3",
   {"300", "5", "3"}
 },
 
-{ "task: pure keeps the sign if negative numbers are searched",
-  "matchEnd find( pure[-1000,1000] ); loop",
+{ "task: embedded keeps the sign if negative numbers are searched",
+  "matchEnd find( embedded[-1000,1000] ); loop",
   "hgf-300-GHT 5-3",
   {"-300", "5", "3"}
 },

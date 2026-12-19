@@ -139,12 +139,12 @@ total results: 1
 example 7
 
 task: match time range from 2020.07.14 8:10 to 8:14
-how:  match pure number 2020 followed by . 7 . 14 spaces 8 : and numbers in the range 10-14
-      use pure numbers instead of int otherwise 2020.xx would be seen as a float number
+how:  match embedded number 2020 followed by . 7 . 14 spaces 8 : and numbers in the range 10-14
+      use embedded numbers instead of int otherwise 2020.xx would be seen as a float number
 
 ----- source -----
 
-match ( pure 2020 '.' pure 7 '.'  pure 14 blank pure 8 ':' int [10,14] )
+match ( embedded 2020 '.' embedded 7 '.'  embedded 14 blank embedded 8 ':' int [10,14] )
 
 ----- text -----
 
@@ -160,12 +160,12 @@ total results: 1
 example 8
 
 task: match all dates from 1900 on with a certain accuracy
-how:  find pure number 1900..infinity followed by '.' [1..12] '.' [1.31]
-      use pure numbers instead of int otherwise 1900.1 would be seen as a float number!
+how:  find embedded number 1900..infinity followed by '.' [1..12] '.' [1.31]
+      use embedded numbers instead of int otherwise 1900.1 would be seen as a float number!
 
 ----- source -----
 
-matchEnd find( pure [1900,@] '.' pure [1,12] '.' pure [1,31] )
+matchEnd find( embedded [1900,@] '.' embedded [1,12] '.' embedded [1,31] )
 loop
 
 ----- text -----
@@ -184,7 +184,7 @@ example 9
 
 task: find dates with higher accuracy between 1900-01-01 and 1999-12-31 in this format
       a leap year is not taken into account
-how:  find at (without storing) pure number 1900..1999 and digits in the form dd-dd
+how:  find at (without storing) embedded number 1900..1999 and digits in the form dd-dd
       if matched reset result, store year and test for month's ranges
 
 ----- source -----
@@ -227,14 +227,14 @@ total results: 4
 example 10
 
 task: todo: find entire sentence holding a date + time
-how:  find begin of sentence, find pure numbers according to date format used in your country
+how:  find begin of sentence, find embedded numbers according to date format used in your country
       if found -> find end of sentence
 
 
 ----- source -----
 
 match find (bos letter) 
-ifMatch match find( break( eos ) pure [1900,@] '.' pure [1,12] '.' pure [1,31] blank pure [0,23] ':' pure [0,59] ':' pure [0,59] )
+ifMatch match find( break( eos ) embedded [1900,@] '.' embedded [1,12] '.' embedded [1,31] blank embedded [0,23] ':' embedded [0,59] ':' embedded [0,59] )
 ifMatch { 
   match find( eos ) 
   end 
@@ -963,11 +963,11 @@ total results: 4
 example 39
 
 task: find all IPv4 addresses
-how:  find bundles of pure numbers in range 0.255 followed by '.'
+how:  find bundles of embedded numbers in range 0.255 followed by '.'
 
 ----- source -----
 
-matchEnd find( pure[0,255] '.' pure[0,255] '.' pure[0,255] '.' pure[0,255] ) 
+matchEnd find( embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] ) 
 loop
 
 ----- text -----
@@ -987,16 +987,16 @@ total results: 4
 example 40
 
 task: find all IPv6 addresses
-how:  look for start (at) pure hex number or ':' preceded by space, ',' or bos for start of IP
-      look for pure hex number or ':' , match only hex number but break on ':::', loop for more
+how:  look for start (at) embedded hex number or ':' preceded by space, ',' or bos for start of IP
+      look for embedded hex number or ':' , match only hex number but break on ':::', loop for more
       'match at' only sets position pointer to begin of match but no result
 
 ----- source -----
 
-match at find( any( space ',' bos ) any( pure hex[0,65535] ':' ))
+match at find( any( space ',' bos ) any( embedded hex[0,65535] ':' ))
 ifMatch { 
-  match at find( any( pure hex[0,65535] ':'))
-  match every( break( ':::' ) pure hex[0,65535] break( ':::' ) ':' ) 
+  match at find( any( embedded hex[0,65535] ':'))
+  match every( break( ':::' ) embedded hex[0,65535] break( ':::' ) ':' ) 
   ifMatch end 
 }
 loop
@@ -1247,7 +1247,7 @@ match find ('element' all(digit) ': {')
 ifMatch match find( break('{') '"cat": "127.0.4.1"' ) 
 ifMatch match find( break('{') '"bites": 0') 
 ifMatch match find( break('{') '"status": ' 0) 
-ifMatch match find( break('{') '"url": ''"' pure[0,255] '.' pure[0,255] '.' pure[0,255] '.' pure[0,255] ) 
+ifMatch match find( break('{') '"url": ''"' embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] ) 
 ifMatch match find( break('{') '}' ) 
 ifMatch end
 else reset
@@ -1298,7 +1298,7 @@ how:  all in single line: match chain with single find
 ----- source -----
 
 match find ('element' all(digit) ': {')
-ifMatch match find( break('{') '"cat": "127.0.4.1"' repeat[@](!'"bites' char) '"bites": ' 0 repeat[@](!'"status"' char) '"status": ' 0 repeat[1,@](!'"url"' char) '"url": ' '"' pure[0,255] '.' repeat[@](!'}' char) '}') 
+ifMatch match find( break('{') '"cat": "127.0.4.1"' repeat[@](!'"bites' char) '"bites": ' 0 repeat[@](!'"status"' char) '"status": ' 0 repeat[1,@](!'"url"' char) '"url": ' '"' embedded[0,255] '.' repeat[@](!'}' char) '}') 
 ifMatch end; else reset
 loop
 

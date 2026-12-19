@@ -72,7 +72,7 @@ async function main() {
 
   await check("find_numbers: embedded hex", async () => {
     const r = await call("scripal_find_numbers", { text: "Look for 0x01e6 but not 0x12ffe.", min: "1", max: "ff00", kind: "hex", embedded: true });
-    assert.equal(r.data.pattern, "matchEnd find( pure hex[1,ff00] ); loop");
+    assert.equal(r.data.pattern, "matchEnd find( embedded hex[1,ff00] ); loop");
     assert.equal(texts(r.data)[0], "01e6");
   });
 
@@ -215,11 +215,11 @@ async function main() {
     ["matchEnd find( int[100,200] ); loop", "50 100 150 200 201", ["100", "150", "200"]],
     ["matchEnd find( [1,200] ); loop", "0 7.5 200 300", ["7.5", "200"]],
     ["matchEnd find( int[-100,-10] ); loop", "a -42 b 42", ["-42"]],
-    ["matchEnd find( pure[0,9999] ); loop", "A17 and #45", ["17", "45"]],
-    ["matchEnd find( pure hex[1,ff00] ); loop", "0x01e6", ["01e6"]],
+    ["matchEnd find( embedded[0,9999] ); loop", "A17 and #45", ["17", "45"]],
+    ["matchEnd find( embedded hex[1,ff00] ); loop", "0x01e6", ["01e6"]],
     ["matchEnd find( 'ATX-4-' int[103,206] ); loop", "ATX-4-102 ATX-4-150 ATX-4-207", ["ATX-4-150"]],
-    ["matchEnd find( pure[0,255] '.' pure[0,255] '.' pure[0,255] '.' pure[0,255] ); loop", "ip 192.168.1.20 and 300.1.1.1", ["192.168.1.20"]],
-    ["matchEnd find( pure[1900,2099] '.' pure[1,12] '.' pure[1,31] ); loop", "on 2020.07.14 and 1850.01.01", ["2020.07.14"]],
+    ["matchEnd find( embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] ); loop", "ip 192.168.1.20 and 300.1.1.1", ["192.168.1.20"]],
+    ["matchEnd find( embedded[1900,2099] '.' embedded[1,12] '.' embedded[1,31] ); loop", "on 2020.07.14 and 1850.01.01", ["2020.07.14"]],
     ["tag 'digit'; matchEnd find( int[1,9] ); loop", "a 4 b 7", ["4", "7"]],
     ["matchEnd find( '(' repeat[3]( digit ) ') ' repeat[3]( digit ) '-' repeat[4]( digit ) ); loop", "call (555) 123-4567 now", ["(555) 123-4567"]],
     ["match find( bow 'a' ); ifMatch matchEnd find( eow ); loop", "apple and ape", ["apple", "and", "ape"]],

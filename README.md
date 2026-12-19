@@ -93,7 +93,7 @@ match ( 'apple ' any ('pie' 'tree' 'cake') )
 
 **match IPv4**
 <pre>
-match ( pure[0,255] '.' pure[0,255] '.' pure[0,255] '.' pure[0,255] )
+match ( embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] )
 </pre>
 
 ##  how matching works

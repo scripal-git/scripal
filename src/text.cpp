@@ -1239,7 +1239,7 @@ std::size_t findWord(TFAccess &aText, std::size_t aIndex) {
 // aText    - text media 
 // aIndex   - byte index 0..
 // aStrict  - if true, number must begin at aIndex, no digits etc. allowed as successor
-// aAttr    - attributes ,SP_ATTR_INT, SP_ATTR_REAL, SP_ATTR_PURE...
+// aAttr    - attributes ,SP_ATTR_INT, SP_ATTR_REAL, SP_ATTR_EMBEDDED...
 //                        SP_ATTR_DEC, SP_ATTR_HEX
 // aNoSign  - if true, '+' and '-' are no signs but ordinary characters ('300' in 'hgf-300-GHT')
 // return - index (nPos if no more found)
@@ -1264,8 +1264,8 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
       if (isLetter(codePoint) || (codePoint == config.decimalPoint)) {
         // decimal point, if not end of sentence -> quit
         if (findEOS(aText, curPos) == nPos)
-          if (!aAttrs[SP_ATTR_PURE])
-            // pure number -> preceeded by letter or decimal point, cannot be a number unless we are looking for pure digits
+          if (!aAttrs[SP_ATTR_EMBEDDED])
+            // preceeded by letter or decimal point, cannot be a number unless we are looking for embedded digits
             return(nPos);
       }    
       if (!aNoSign && ((codePoint == config.posSign) || (codePoint == config.negSign))) {
@@ -1319,8 +1319,8 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
           else
            break;  
         } 
-      } else if (aAttrs[SP_ATTR_PURE]) {
-        // pure number, break
+      } else if (aAttrs[SP_ATTR_EMBEDDED]) {
+        // embedded number (digits only), break
         if (index == aIndex)
           return(nPos);
         else   
@@ -1334,8 +1334,8 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
       advance = true;      
     } else if (codePoint == config.thousandsSep) {
       // thousands separator
-      if (aAttrs[SP_ATTR_PURE]) {
-        // pure number, break
+      if (aAttrs[SP_ATTR_EMBEDDED]) {
+        // embedded number (digits only), break
         if (index == aIndex)
           return(nPos);
         else   
@@ -1364,9 +1364,9 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
         return(nPos);
       // a letter after the number:
       // - plain numbers may be followed by letters ('123test', '45kg')
-      // - pure decimal numbers are found anywhere embedded ('ID45ctx', 'a145b')
-      // - pure hex/oct/bin numbers not: letters can be digits there, 'b' in 'but' is no number
-      if (aAttrs[SP_ATTR_PURE] && isLetter(codePoint) && \
+      // - embedded decimal numbers are found anywhere ('ID45ctx', 'a145b')
+      // - embedded hex/oct/bin numbers not: letters can be digits there, 'b' in 'but' is no number
+      if (aAttrs[SP_ATTR_EMBEDDED] && isLetter(codePoint) && \
           (aAttrs[SP_ATTR_HEX] || aAttrs[SP_ATTR_OCT] || aAttrs[SP_ATTR_BIN]))
         return(nPos);
 
@@ -1390,7 +1390,7 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
 // current position is anywhere in it
 // aText    - text media 
 // aIndex   - byte index 0.. before which number must lie
-// aAttr    - attributes ,SP_ATTR_INT, SP_ATTR_REAL, SP_ATTR_PURE...
+// aAttr    - attributes ,SP_ATTR_INT, SP_ATTR_REAL, SP_ATTR_EMBEDDED...
 //                        SP_ATTR_DEC, SP_ATTR_HEX, SP_ATTR_OCT, SP_ATTR_BIN, SP_ATTR_DATE 
 // return - start of number or nPos
 // ***************************************************************************

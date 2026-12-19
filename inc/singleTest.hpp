@@ -17,7 +17,7 @@ static std::vector<TFExmpl> singleExample = {
   "      advance chars as long as not condition looked for with repeat[@] (!condition char)",
   
   "match find ('element' all(digit) ': {')\n"
-  "ifMatch match find( break('{') '\"cat\": \"127.0.4.1\"' repeat[@](!'\"bites' char) '\"bites\": ' 0 repeat[@](!'\"status\"' char) '\"status\": ' 0 repeat[1,@](!'\"url\"' char) '\"url\": ' '\"' pure[0,255] '.' repeat[@](!'}' char) '}') \n"
+  "ifMatch match find( break('{') '\"cat\": \"127.0.4.1\"' repeat[@](!'\"bites' char) '\"bites\": ' 0 repeat[@](!'\"status\"' char) '\"status\": ' 0 repeat[1,@](!'\"url\"' char) '\"url\": ' '\"' embedded[0,255] '.' repeat[@](!'}' char) '}') \n"
   "ifMatch end; else reset\n"
   "loop",
   
