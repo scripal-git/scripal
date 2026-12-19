@@ -1,0 +1,21 @@
+# Benchmark tasks: name <TAB> kind <TAB> Scripal pattern <TAB> equivalent regex (PCRE syntax, byte mode)
+#
+# kind: match   = Scripal pattern vs. regex, both must find the same matches (start and end)
+#       nearest = Scripal fuzzy search "word<TAB>similarity", no regex equivalent (regex column '-')
+#
+# The regexes reproduce Scripal's number rules for the generated corpus:
+#   before a number: no letter, digit or '.'; '-' after a digit is a separator, otherwise a sign
+#   after an int:    no digit and no '.digit' (a decimal number is not an int); letters may follow
+#   letters:         [A-Za-z\x80-\xff] (byte mode: every UTF-8 byte of an umlaut counts as letter)
+# Lines starting with '#' are comments.
+
+literal	match	matchEnd find( 'timeout' ); loop	timeout
+words_any_case	match	matchEnd find( any( ~'error' ~'fatal' ~'panic' ) ); loop	(?i)error|fatal|panic
+int_range	match	matchEnd find( int[380,1400] ); loop	(?<![A-Za-z\x80-\xff0-9.])(?<!(?<![0-9])-)0*(?:3[89][0-9]|[4-9][0-9]{2}|1[0-3][0-9]{2}|1400)(?![0-9])(?!\.[0-9])
+negative_range	match	matchEnd find( int[-20,-5] ); loop	(?<![A-Za-z\x80-\xff0-9.\-])-0*(?:[5-9]|1[0-9]|20)(?![0-9])(?!\.[0-9])
+decimal_range	match	matchEnd find( [0.5,3] ); loop	(?<![A-Za-z\x80-\xff0-9.])(?<!(?<![0-9])-)(?:0+\.[5-9][0-9]*+|0*[12](?:\.[0-9]*+)?+|0*3(?:\.0*+)?+)(?![0-9])
+id_range	match	matchEnd find( 'ATX-' int[103,206] ); loop	ATX-0*(?:10[3-9]|1[1-9][0-9]|20[0-6])(?![0-9])(?!\.[0-9])
+ms_over_800	match	matchEnd find( int[800,@] ' ms' ); loop	(?<![A-Za-z\x80-\xff0-9.])(?<!(?<![0-9])-)0*(?:[89][0-9]{2}|[1-9][0-9]{3,})(?![0-9])(?!\.[0-9]) ms
+ipv4	match	matchEnd find( embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] ); loop	(?<![0-9])0*(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.0*(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.0*(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.0*(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(?![0-9])
+words_starting_ack	match	match find( bow ~'ack' ); ifMatch matchEnd find( eow ); loop	(?i)(?<![A-Za-z\x80-\xff0-9])ack[A-Za-z\x80-\xff0-9]*
+fuzzy_word	nearest	acknowledgement	0.8	-
