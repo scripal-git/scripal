@@ -18,7 +18,7 @@ It gives the user hands-on control over linear execution speed ( O(n) ). Simple 
 Scripal is available as an [MCP server](wrapper/mcp/README.md), so Claude, Cursor, VS Code Copilot and other AI tools can find numbers in ranges, match patterns and fuzzy-search text exactly, without guessing or writing regex.
 
 ```bash
-claude mcp add scripal -- npx -y scripal-mcp
+claude mcp add scripal -- npx -y scripal-mcp@latest
 ```
 
 See [wrapper/mcp/README.md](wrapper/mcp/README.md) for Claude Desktop, Cursor and VS Code setup.

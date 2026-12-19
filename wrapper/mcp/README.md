@@ -24,7 +24,7 @@ You need Node.js 18 or newer on **Linux x64** or **Windows x64**. The native Scr
 ### Claude Code
 
 ```bash
-claude mcp add scripal -- npx -y scripal-mcp
+claude mcp add scripal -- npx -y scripal-mcp@latest
 ```
 
 ### Claude Desktop
@@ -36,7 +36,7 @@ Add this to `claude_desktop_config.json` (*Settings → Developer → Edit Confi
   "mcpServers": {
     "scripal": {
       "command": "npx",
-      "args": ["-y", "scripal-mcp"]
+      "args": ["-y", "scripal-mcp@latest"]
     }
   }
 }
@@ -49,7 +49,7 @@ Add this to `.cursor/mcp.json` in your project or `~/.cursor/mcp.json`:
 ```json
 {
   "mcpServers": {
-    "scripal": { "command": "npx", "args": ["-y", "scripal-mcp"] }
+    "scripal": { "command": "npx", "args": ["-y", "scripal-mcp@latest"] }
   }
 }
 ```
@@ -61,12 +61,12 @@ Add this to `.vscode/mcp.json`:
 ```json
 {
   "servers": {
-    "scripal": { "type": "stdio", "command": "npx", "args": ["-y", "scripal-mcp"] }
+    "scripal": { "type": "stdio", "command": "npx", "args": ["-y", "scripal-mcp@latest"] }
   }
 }
 ```
 
-Any other MCP client works the same way: run `npx -y scripal-mcp` over stdio.
+Any other MCP client works the same way: run `npx -y scripal-mcp@latest` over stdio.
 
 ## Using it
 
@@ -144,7 +144,7 @@ Environment variables, all optional:
 Example with restricted access:
 
 ```bash
-claude mcp add scripal -e SCRIPAL_MCP_ROOTS=$HOME/projects -- npx -y scripal-mcp
+claude mcp add scripal -e SCRIPAL_MCP_ROOTS=$HOME/projects -- npx -y scripal-mcp@latest
 ```
 
 A pattern can also set number formats inline, for example for German numbers like `1.234,5`:
@@ -157,11 +157,12 @@ matchEnd find( [1000,5000] ); loop
 ## Troubleshooting
 
 - **`scripal` doesn't connect on Windows (Claude Code):** add it with `cmd /c`:
-  `claude mcp add scripal -- cmd /c npx -y scripal-mcp`
+  `claude mcp add scripal -- cmd /c npx -y scripal-mcp@latest`
 - **macOS:** not supported yet, since no native Scripal library is available for macOS.
 - **"could not load the Scripal native library":** the download during install failed (no internet, proxy). Run `npm install -g scripal-mcp` and look for errors, or build Scripal yourself and set `SCRIPAL_LIB`.
+- **Still on an old version** (for example, `pure` instead of `embedded` in the tool descriptions): without `@latest`, `npx -y scripal-mcp` keeps using the copy in its cache. Change the config to `scripal-mcp@latest` as shown above, then restart your AI client; a running server is never updated. In Claude Code: `claude mcp remove scripal`, then add it again with the command from *Install*.
 - **Node.js too old:** run `node --version`; you need 18 or newer.
-- **Test it without an AI:** `npx @modelcontextprotocol/inspector npx -y scripal-mcp` opens a web page where you can call each tool by hand.
+- **Test it without an AI:** `npx @modelcontextprotocol/inspector npx -y scripal-mcp@latest` opens a web page where you can call each tool by hand.
 
 ## Requirements and limitations
 
