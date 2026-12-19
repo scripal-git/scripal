@@ -1251,6 +1251,16 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
   bool thousands = false;
   bool digit = false;
 
+  // quick exit: a number can only start with a digit, a sign or the decimal point
+  // (the loop below returns nPos for any other first character; checking it first saves
+  // the checks before the number, which run for every position of a find())
+  if (index >= aText.size())
+    return(nPos);
+  codePoint = getCP(aText, index);
+  if (!isDigit(codePoint, aAttrs) && (codePoint != config.posSign) && (codePoint != config.negSign) && (codePoint != config.decimalPoint))
+    return(nPos);
+  codePoint = 0;
+
   // what character is before start of number?
   std::size_t curPos = getPrevCP(aText, index);
 
