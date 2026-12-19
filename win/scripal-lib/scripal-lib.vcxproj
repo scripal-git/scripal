@@ -148,7 +148,7 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>_SCRIPAL;NDEBUG;_LIB;_WINDOWS;POCO_STATIC;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_SCRIPAL;NDEBUG;_CRT_SECURE_NO_WARNINGS;_LIB;_WINDOWS;POCO_STATIC;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>
       </PrecompiledHeader>
@@ -169,7 +169,8 @@
     </Link>
     <Lib>
       <AdditionalLibraryDirectories>$(POCO_BASE)\lib64</AdditionalLibraryDirectories>
-      <AdditionalDependencies>PocoFoundationmt.lib;PocoEncodingsmt.lib;PocoUtilmt.lib;PocoJSONmt.lib;PocoXMLmt.lib;PocoZipmt.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>iphlpapi.lib
+;PocoFoundationmt.lib;PocoEncodingsmt.lib;PocoUtilmt.lib;PocoJSONmt.lib;PocoXMLmt.lib;PocoZipmt.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Lib>
   </ItemDefinitionGroup>
   <ItemGroup>

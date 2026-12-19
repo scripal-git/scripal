@@ -149,7 +149,7 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>_SCRIPAL;_DLL;NDEBUG;POCO_STATIC;SCRIPALDLL_EXPORTS;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_SCRIPAL;_DLL;_CRT_SECURE_NO_WARNINGS;NDEBUG;POCO_STATIC;SCRIPALDLL_EXPORTS;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>
@@ -174,7 +174,8 @@
       <EnableUAC>false</EnableUAC>
       <AdditionalLibraryDirectories>$(POCO_BASE)\lib64</AdditionalLibraryDirectories>
       <IgnoreSpecificDefaultLibraries>Poco*.dll;%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
-      <AdditionalDependencies>PocoFoundationmd.lib;PocoEncodingsmd.lib;PocoUtilmd.lib;PocoJSONmd.lib;PocoXMLmd.lib;PocoZipmd.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>iphlpapi.lib
+;PocoFoundationmd.lib;PocoEncodingsmd.lib;PocoUtilmd.lib;PocoJSONmd.lib;PocoXMLmd.lib;PocoZipmd.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <LinkTimeCodeGeneration>Default</LinkTimeCodeGeneration>
     </Link>
   </ItemDefinitionGroup>
