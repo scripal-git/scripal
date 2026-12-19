@@ -166,7 +166,7 @@ matchEnd find( [1000,5000] ); loop
 
 ## Requirements and limitations
 
-- Needs the Scripal library 1.0.6 or newer (the `embedded` keyword, fixed open ranges `[min,@]` and `tag` after `matchEnd`).
+- Needs the Scripal library 1.0.6 or newer (the `embedded` keyword, fixed open ranges `[min,@]` and `tag` after `matchEnd`). A number right after a matched prefix, as in `'ATX-' int[103,206]`, needs 1.0.7.
 - The native library is available for Linux x64 and Windows x64 only.
 
 ## Development

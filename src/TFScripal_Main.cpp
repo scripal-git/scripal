@@ -866,6 +866,7 @@ isInline void TFScripal::parse() {
  
   // clear unless positions
   unlessPos.clear();
+  adjacentPos = nPos;
 
   // evaluate operand
   matchOpd(curOpd, nullOperand);

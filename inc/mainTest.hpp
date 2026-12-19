@@ -685,6 +685,36 @@ static std::vector<TFExmpl> testExamples = {
   {"Invoice", "Idea"}
 },
 
+{ "task: number directly after a matched prefix with hyphen",
+  "matchEnd find( 'ATX-' int[103,206] ); loop",
+  "ATX-103 ATX-206 ATX-207 ATX-1030 ATX-150x ATX-150.5 ATX--150",
+  {"ATX-103", "ATX-206", "ATX-150"}
+},
+
+{ "task: number directly after a matched prefix of letters",
+  "matchEnd find( 'ATX' int[103,206] ); loop",
+  "ATX103 ATX-103 ATX1030",
+  {"ATX103"}
+},
+
+{ "task: number after a prefix in alternatives",
+  "matchEnd find( 'ATX-' any( int[103,110] int[200,206] ) ); loop",
+  "ATX-104 ATX-150 ATX-205",
+  {"ATX-104", "ATX-205"}
+},
+
+{ "task: number after an umlaut prefix",
+  "matchEnd find( 'Größe-' int[1,50] ); loop",
+  "Größe-12 Größe-99",
+  {"Größe-12"}
+},
+
+{ "task: free search still rejects numbers after letter and hyphen",
+  "matchEnd find( int[100,500] ); loop",
+  "A-150 x150 ATX-150 -150 150 a150b 3-150",
+  {"150", "150"}
+},
+
 
 };
 

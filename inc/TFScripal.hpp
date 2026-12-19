@@ -53,6 +53,8 @@ class  TFScripal {
   std::vector<std::pair<std::string, std::string>> names;        // names used in object and result text
 
   std::map<std::size_t, TFOperand*> unlessPos;                   // position for unless attribute
+  std::size_t adjacentPos = nPos;                                // position directly after a matched operand in a sequence,
+                                                                 // text before it belongs to that operand ('ATX-' int[103,206])
 
   std::string jsonConfig;                                        // if special config is used -> temporary config as JSON 
 

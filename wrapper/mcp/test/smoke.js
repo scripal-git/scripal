@@ -218,6 +218,11 @@ async function main() {
     ["matchEnd find( embedded[0,9999] ); loop", "A17 and #45", ["17", "45"]],
     ["matchEnd find( embedded hex[1,ff00] ); loop", "0x01e6", ["01e6"]],
     ["matchEnd find( 'ATX-4-' int[103,206] ); loop", "ATX-4-102 ATX-4-150 ATX-4-207", ["ATX-4-150"]],
+    // examples from the server instructions, tool descriptions and README (ATX- needs Scripal 1.0.7+)
+    ["matchEnd find( 'ATX-' int[103,206] ); loop", "ATX-102 ATX-103 ATX-150 ATX-206 ATX-207", ["ATX-103", "ATX-150", "ATX-206"]],
+    ["matchEnd find( int[380,1400] ); loop", "379 380 1400 1401 13800", ["380", "1400"]],
+    ["matchEnd find( [1000,5000] ); loop", "999 1000 2500.5 5001", ["1000", "2500.5"]],
+    ["matchEnd find( int[1000,9999] ); loop", "pin 1234 or 123", ["1234"]],
     ["matchEnd find( embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] ); loop", "ip 192.168.1.20 and 300.1.1.1", ["192.168.1.20"]],
     ["matchEnd find( embedded[1900,2099] '.' embedded[1,12] '.' embedded[1,31] ); loop", "on 2020.07.14 and 1850.01.01", ["2020.07.14"]],
     ["tag 'digit'; matchEnd find( int[1,9] ); loop", "a 4 b 7", ["4", "7"]],

@@ -335,6 +335,8 @@ isInline  void TFScripal::matchLogical(TFOperand& aOpd) {
   // remember match/result before starting operand 
   saveState(opdState, aOpd);
   opdPosPtr = posPtr;
+  // position after a matched operand of the parent sequence, valid for the first sub operand only
+  std::size_t entryAdjacentPos = adjacentPos;
    
   // match group
   while (loop) {
@@ -381,6 +383,18 @@ isInline  void TFScripal::matchLogical(TFOperand& aOpd) {
           unlessCase = true;
         }  
       }  
+
+      // does the operand start directly after the match of the previous operand?
+      if ((lastOpd != nullptr) && lastOpd->hasMatch && (lastOpd->matchEnd != nPos) && (getNextCP(text, lastOpd->matchEnd) == posPtr)) {
+        // previous operand matched right before
+        adjacentPos = posPtr;
+      } else if (posPtr == entryAdjacentPos) {
+        // still at the position where the parent sequence continues (first operand, alternatives in any())
+        adjacentPos = entryAdjacentPos;
+      } else {
+        // e.g. find() scanning
+        adjacentPos = nPos;
+      }
 
       if (!unlessCase)  
 
@@ -585,7 +599,10 @@ isInline void TFScripal::matchNumbers(TFOperand& aOpd)  {
   curBegin = posPtr; 
   // embedded numbers ignore a sign if no negative numbers are searched: '300' in 'hgf-300-GHT' for embedded[0,1000]
   bool noSign = aOpd.attrs[SP_ATTR_EMBEDDED] && (aOpd.values[0] >= 0);
-  curEnd = findNumber(text, posPtr, true, aOpd.attrs, noSign);
+  // text directly before the number was matched by the previous operand ('ATX-' in 'ATX-' int[103,206])
+  // -> it belongs to that operand and is not checked (letter or sign before the number)
+  bool strict = (posPtr != adjacentPos);
+  curEnd = findNumber(text, posPtr, strict, aOpd.attrs, noSign);
   
   if (curEnd != nPos) {
     TFNum value = 0;

@@ -158,6 +158,7 @@ match all numbers >= 3 and <= 5
 The number must not be directly preceded by a letter or a digit, as in '100 times' or 'I was born in 1989.'
 Letters may follow the number, so numbers with units are found: '10am', '45kg' and '7.5kg' give 10, 45 and 7.5.
 To find numbers preceded by letters, as in 'A17', 'ID45ctx' or 'hgf-300-GHT', use the embedded attribute (digits only, no decimal point).
+This check only applies while searching: if the number directly follows text matched by the previous operand, that text belongs to the operand and is not checked. 'ATX-' int[103,206] finds 'ATX-103' and 'ATX' int[103,206] finds 'ATX103' (since version 1.0.7).
 For hexadecimal numbers like '0xff6a' use embedded hex.
 Decimal point in Scripal is always '.', example: 0.355. A decimal point in text to scan is set in the config, may be locale specific.    
 The range start must not be greater than the range end, [10,1] is a compile error. Use @ for an open end, example: [1900,@]   

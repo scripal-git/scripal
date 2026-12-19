@@ -90,6 +90,7 @@ Byte positions are inclusive [first byte, last byte] in UTF-8; -1 means "open"/n
 - Numbers are matched as numbers, not digits: int[380,1400] does NOT match 1401 or 13800. No digit-by-digit regex needed.
 - A bare number/range matches numbers not preceded by a letter; letters may follow (45 in '45kg', 7.5 in '7.5kg').
   Use embedded for numbers inside words or after letters/symbols (A17, ID45ctx, #45).
+- A number right after matched text is taken as is: 'ATX-' int[103,206] finds ATX-103, 'ATX' int[103,206] finds ATX103.
 - Use scripal_check_pattern with a sample text and debug=true to see how a pattern executes step by step.
 `;
 

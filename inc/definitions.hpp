@@ -71,7 +71,9 @@
 namespace Scripal {
   
 // library version
-const std::string VERSION  = "1.0.6";
+const std::string VERSION  = "1.0.7";
+// V_1.0.7
+// a number directly after matched text is not checked for a letter or sign before it: 'ATX-' int[103,206] finds ATX-103
 // V_1.0.6
 // security and logic fixes: no shell in callSystem, unique temp files, open ranges [x,@],
 // leading-zero lower bounds, embedded numbers (keyword 'pure' renamed to 'embedded'), tag after matchEnd, white space, file search iterator
