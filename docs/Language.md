@@ -155,9 +155,10 @@ attribute <b>[number min,number max]</b>
 
 <pre>example: match [3,5]</pre>
 match all numbers >= 3 and <= 5   
-The number should stand isolated like a word, as in '100 times' or 'I was born in 1989.'
-To find numbers in phrases use the pure attribute. Example '0xff6a' or 'hgf-300-GHT' etc.
-Here the embedded numbers may be found by using the pure attribute.
+The number must not be directly preceded by a letter or a digit, as in '100 times' or 'I was born in 1989.'
+Letters may follow the number, so numbers with units are found: '10am', '45kg' and '7.5kg' give 10, 45 and 7.5.
+To find numbers preceded by letters, as in 'A17' or 'ID45ctx', use the pure attribute (digits only, no decimal point).
+For hexadecimal numbers like '0xff6a' use pure hex.
 Decimal point in Scripal is always '.', example: 0.355. A decimal point in text to scan is set in the config, may be locale specific.    
 The range start must not be greater than the range end, [10,1] is a compile error. Use @ for an open end, example: [1900,@]   
 special attributes: hex, oct, bin, pure
@@ -281,10 +282,10 @@ attributes further specify the behaviour of operands
   <pre>example: match (!'dog')</pre> 
   will match any text but 'dog'
 
-- <b>int</b>                             : match integer number, clearly distinguishable as an integer in the text. That is not embedded in true letters, or followed by decimal point unless end of sentence.<br>
+- <b>int</b>                             : match integer number, clearly distinguishable as an integer in the text. That is not preceded by letters, and not followed by a decimal point unless end of sentence. Letters may follow, as in '145kg'.<br>
 (use for number matching only)
   <pre>example: match (int 145)</pre> 
-  will match the number 145, not 145.13 or -145'
+  will match the number 145 in '145', '145kg' or '145.' at the end of a sentence, not 145.13 or -145'
 
 - <b>pure</b>                            : match pure natural number anywhere embedded in phrases or any characters<br>
   <pre>example: match (pure 145)</pre> 

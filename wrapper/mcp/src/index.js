@@ -89,7 +89,7 @@ function createServer() {
       kind: z.enum(["any", "int", "hex", "oct", "bin"]).optional()
         .describe("'any' = integers and decimals (default), 'int' = integers only, or a number base."),
       embedded: z.boolean().optional()
-        .describe("Also find numbers right after letters/symbols (17 in 'A17', 45 in '#45'). Default false: stand-alone numbers only."),
+        .describe("Also find numbers right after letters/symbols (17 in 'A17', 45 in '#45'). Default false: numbers not preceded by a letter (units after them are fine: 45 in '45kg')."),
       max_results: maxResults(100),
     },
     annotations: { title: "Find numbers in a range", ...READ_ONLY },

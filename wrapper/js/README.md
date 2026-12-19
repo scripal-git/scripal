@@ -10,7 +10,7 @@ It's a multi-purpose text processor.
 
 You can find numbers and number ranges easily, also embedded in IDs, dates etc.
 No more hassling with non-intuitive RegEx phrases.
-Find embedded numbers, as in ID45ctx or pure, isolated numbers using the keyword "pure".
+Find stand-alone numbers and numbers with units like 45kg; use the keyword "pure" for numbers embedded after letters, as in ID45ctx.
 run **node testnum.js** for examples. 
 'testnum.js' is stored in your **node_modules/scripal** folder.
 

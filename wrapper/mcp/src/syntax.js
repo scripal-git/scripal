@@ -89,7 +89,8 @@ Byte positions are inclusive [first byte, last byte] in UTF-8; -1 means "open"/n
 
 ## Tips
 - Numbers are matched as numbers, not digits: int[380,1400] does NOT match 1401 or 13800. No digit-by-digit regex needed.
-- A bare number/range only matches stand-alone numbers; use pure for numbers right after letters/symbols (A17, #45).
+- A bare number/range matches numbers not preceded by a letter; letters may follow (45 in '45kg', 7.5 in '7.5kg').
+  Use pure for numbers right after letters/symbols (A17, #45).
 - Use scripal_check_pattern with a sample text and debug=true to see how a pattern executes step by step.
 `;
 
