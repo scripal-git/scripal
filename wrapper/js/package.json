@@ -1,0 +1,38 @@
+{
+  "name": "scripal",
+  "version": "1.0.10",
+  "description": "Scripal text and string processor. Find numbers easily, alternative to RegEx.",
+  "main": "scripal.js",
+  "files": [
+    "scripal.js",
+    "install.js",
+    "conf.js",
+    "templates.js",
+    "test.js",
+    "testnum.js",
+    "test.txt",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node test.js",
+    "testnum": "node testnum.js",
+    "postinstall": "node install.js"
+  },
+  "dependencies": {
+    "@makeomatic/ffi-napi": "^4.2.0",
+    "node-fetch": "^2.7.0",
+    "ref-napi": "^3.0.3",
+    "tar": "^7.2.1"
+  },
+  "keywords": [
+    "scripal",
+    "find text",
+    "find strings",
+    "match text",
+    "compare text",
+    "find numbers",
+    "string processing"
+  ],
+  "license": "BSL-1.0",
+  "author": "O. Flick, M. Kuziemsky"
+}
