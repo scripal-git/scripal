@@ -661,6 +661,18 @@ static std::vector<TFExmpl> testExamples = {
   {"1F"}
 },
 
+{ "task: pure ignores the sign if no negative numbers are searched",
+  "matchEnd find( pure[0,1000] ); loop",
+  "hgf-300-GHT 5-3",
+  {"300", "5", "3"}
+},
+
+{ "task: pure keeps the sign if negative numbers are searched",
+  "matchEnd find( pure[-1000,1000] ); loop",
+  "hgf-300-GHT 5-3",
+  {"-300", "5", "3"}
+},
+
 { "task: blank matches tab and line feed",
   "matchEnd find( 'a' blank 'b' ); loop",
   "a\t\n b",

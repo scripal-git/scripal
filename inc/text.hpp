@@ -132,7 +132,7 @@ std::size_t findMarkedBlock(TFAccess &aText, std::size_t aIndex, const std::stri
 std::size_t findFirstOf(TFAccess &aText, std::size_t aIndex, const std::vector<std::string> aStrings);
 std::size_t findBlank(TFAccess &aText, std::size_t aIndex);
 std::size_t findWord(TFAccess &aText, std::size_t aIndex);
-std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool aAttrs[_SP_ATTR_END]);
+std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool aAttrs[_SP_ATTR_END], bool aNoSign = false);
 std::size_t findNumberBegin(TFAccess &aText, std::size_t aIndex, bool aAttrs[_SP_ATTR_END]);
 std::size_t findText(std::vector<std::string> &aVec, const std::string &aString);
 std::size_t findStr(TFAccess &aText, const std::string &aSearch, std::size_t aStart);

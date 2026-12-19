@@ -1241,9 +1241,10 @@ std::size_t findWord(TFAccess &aText, std::size_t aIndex) {
 // aStrict  - if true, number must begin at aIndex, no digits etc. allowed as successor
 // aAttr    - attributes ,SP_ATTR_INT, SP_ATTR_REAL, SP_ATTR_PURE...
 //                        SP_ATTR_DEC, SP_ATTR_HEX
+// aNoSign  - if true, '+' and '-' are no signs but ordinary characters ('300' in 'hgf-300-GHT')
 // return - index (nPos if no more found)
 // ***************************************************************************
-std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool aAttrs[_SP_ATTR_END]) {
+std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool aAttrs[_SP_ATTR_END], bool aNoSign) {
   std::size_t index = aIndex, result;
   char32_t codePoint = 0, nextCodePoint;
   bool decimal = false;
@@ -1267,7 +1268,7 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
             // pure number -> preceeded by letter or decimal point, cannot be a number unless we are looking for pure digits
             return(nPos);
       }    
-      if ((codePoint == config.posSign) || (codePoint == config.negSign)) {
+      if (!aNoSign && ((codePoint == config.posSign) || (codePoint == config.negSign))) {
         curPos = getPrevCP(aText, curPos);
         if (curPos != nPos) {
           codePoint = getCP(aText, curPos);
@@ -1295,6 +1296,9 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
       // +/- -> advance unless number has begun
       if (index != aIndex) 
         break;
+      // sign ignored -> a number cannot start with it
+      if (aNoSign)
+        return(nPos);
       thousands = false;
       advance = true;      
     } else if (codePoint == config.decimalPoint) {

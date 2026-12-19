@@ -157,7 +157,7 @@ attribute <b>[number min,number max]</b>
 match all numbers >= 3 and <= 5   
 The number must not be directly preceded by a letter or a digit, as in '100 times' or 'I was born in 1989.'
 Letters may follow the number, so numbers with units are found: '10am', '45kg' and '7.5kg' give 10, 45 and 7.5.
-To find numbers preceded by letters, as in 'A17' or 'ID45ctx', use the pure attribute (digits only, no decimal point).
+To find numbers preceded by letters, as in 'A17', 'ID45ctx' or 'hgf-300-GHT', use the pure attribute (digits only, no decimal point).
 For hexadecimal numbers like '0xff6a' use pure hex.
 Decimal point in Scripal is always '.', example: 0.355. A decimal point in text to scan is set in the config, may be locale specific.    
 The range start must not be greater than the range end, [10,1] is a compile error. Use @ for an open end, example: [1900,@]   
@@ -291,6 +291,7 @@ attributes further specify the behaviour of operands
   <pre>example: match (pure 145)</pre> 
   will match 'a145b' or '.145.' at the end of a sentence<br>
   a pure number consists of digits only: in '7.5' the numbers 7 and 5 are found separately<br>
+  a sign is ignored if no negative numbers are searched: pure[0,1000] finds 300 in 'hgf-300-GHT' (and 42 in '-42'), pure[-1000,1000] finds -300<br>
   with hex, oct or bin a pure number must not be followed by a letter, since letters may be digits there: 'pure hex' finds '1F' in '0x1F', but not 'b' in 'but'
 
 - <b>hex</b>                             : use hexadecimal format<br>
