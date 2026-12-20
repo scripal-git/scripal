@@ -229,8 +229,9 @@ void setError(const std::string &aError, std::size_t aErrorPos, const std::strin
 // clear last error
 // ****************************************************************************
 void clearError() {
-  errorMsg = ERR_NONE;
-  errorExp = ERR_NONE;
+  // called very often (TFAccess::substr), assign only if needed
+  if (errorMsg != ERR_NONE) errorMsg = ERR_NONE;
+  if (errorExp != ERR_NONE) errorExp = ERR_NONE;
   errorPos = nPos;  
 }
 

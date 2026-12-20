@@ -556,6 +556,20 @@ isInline void TFScripal::matchText(TFOperand& aOpd) {
     return;
   }
 
+  // quick reject: compare the first character before building strings (ASCII only,
+  // anything else takes the full comparison below)
+  if (!textPart->empty() && (posPtr < text.size()) && (static_cast<unsigned char>((*textPart)[0]) < 128)) {
+    char32_t first = getCP(text, posPtr);
+    if (first < 128) {
+      if (aOpd.attrs[SP_ATTR_NOCASE] && (first >= 'a') && (first <= 'z'))
+        first -= 0x20;
+      if (first != static_cast<unsigned char>((*textPart)[0])) {
+        addNegMatch(posPtr, aOpd);
+        return;
+      }
+    }
+  }
+
   if (!aOpd.attrs[SP_ATTR_NOCASE]) {
     // case match
     if (text.substr(posPtr, textPart->size()) == *textPart) {

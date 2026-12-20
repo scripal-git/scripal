@@ -13,6 +13,9 @@ namespace Scripal {
 // return true if letter
 // ****************************************************************************
 bool isLetter(char32_t aCodePoint) {
+  // ASCII fast path, same result as Poco::Unicode::isAlpha
+  if (aCodePoint < 128)
+    return(((aCodePoint | 0x20) >= 'a') && ((aCodePoint | 0x20) <= 'z'));
   return(Poco::Unicode::isAlpha(aCodePoint));
 }
 
@@ -32,6 +35,9 @@ bool isWhiteSpace(char32_t aCodePoint) {
 // return true if alphanumerical
 // ****************************************************************************
 bool isAlphaNum(char32_t aCodePoint) {
+  // ASCII fast path, same result as Poco::Unicode::isAlpha/isDigit
+  if (aCodePoint < 128)
+    return((((aCodePoint | 0x20) >= 'a') && ((aCodePoint | 0x20) <= 'z')) || ((aCodePoint >= '0') && (aCodePoint <= '9')));
   return(Poco::Unicode::isAlpha(aCodePoint) || Poco::Unicode::isDigit(aCodePoint));
 }
 
@@ -45,6 +51,19 @@ bool isDigit(char32_t aCodePoint, bool aAttrs[_SP_ATTR_END]) {
   static std::set<char32_t> hexChars {'a','A','b','B','c','C','d','D','e','E','f','F','0','1','2','3','4','5','6','7','8','9' };
   static std::set<char32_t> octChars {'0','1','2','3','4','5','6','7'};
   static std::set<char32_t> binChars {'0','1'};
+
+  // ASCII fast path: same result as the sets and Poco::Unicode::isDigit,
+  // translateDigits maps ASCII digits to themselves
+  if (aCodePoint < 128) {
+    if (aAttrs[SP_ATTR_HEX]) 
+      return(((aCodePoint >= '0') && (aCodePoint <= '9')) || (((aCodePoint | 0x20) >= 'a') && ((aCodePoint | 0x20) <= 'f')));
+    if (aAttrs[SP_ATTR_OCT]) 
+      return((aCodePoint >= '0') && (aCodePoint <= '7'));
+    if (aAttrs[SP_ATTR_BIN]) 
+      return((aCodePoint == '0') || (aCodePoint == '1'));
+    return((aCodePoint >= '0') && (aCodePoint <= '9'));
+  }
+
   if (config.translateDigits) convertDigit(aCodePoint);
   
   if (aAttrs[SP_ATTR_HEX]) { 
@@ -451,6 +470,16 @@ std::string lowerText(const std::string &aText) {
 // return - converted text
 // ***************************************************************************
 std::string upperText(const std::string &aText) {
+  // ASCII fast path, same result as Poco::UTF8::toUpper
+  bool ascii = true;
+  for (unsigned char c : aText)
+    if (c >= 128) { ascii = false; break; }
+  if (ascii) {
+    std::string result(aText);
+    for (char &c : result)
+      if ((c >= 'a') && (c <= 'z')) c -= 0x20;
+    return(result);
+  }
   return(Poco::UTF8::toUpper(aText));
 }
 
@@ -543,6 +572,9 @@ std::size_t findText(std::vector<std::string> &aVec, const std::string &aString)
 // return - size in bytes needed for storage or 0 for no or invalid character
 // ***************************************************************************
 int getCPSize(const std::string &aText, const std::size_t aIndex) {
+  // ASCII fast path, same result as Poco::UTF8Encoding::sequenceLength
+  if (static_cast<unsigned char>(aText.c_str()[aIndex]) < 128)
+    return(1);
   Poco::UTF8Encoding utf8;
   int nBytes = utf8.sequenceLength((const unsigned char*)&aText[aIndex], 4);
   if (nBytes <= 0) 
@@ -572,6 +604,10 @@ int getCPSize(TFAccess &aText, const std::size_t aIndex) {
 // return  - codepoint
 // ***************************************************************************
 char32_t getCP(const std::string &aText, const std::size_t aIndex) {
+  // ASCII fast path, same result as Poco::UTF8Encoding::convert
+  unsigned char c = static_cast<unsigned char>(aText.c_str()[aIndex]);
+  if (c < 128)
+    return(c);
   Poco::UTF8Encoding utf8;
   char32_t result = utf8.convert((const unsigned char*)aText.c_str() + aIndex);
   return(result); 
@@ -1245,6 +1281,8 @@ std::size_t findWord(TFAccess &aText, std::size_t aIndex) {
 // return - index (nPos if no more found)
 // ***************************************************************************
 std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool aAttrs[_SP_ATTR_END], bool aNoSign) {
+  // thread_local config: fetch once, every access goes through a TLS wrapper
+  const TFConfig &cfg = config;
   std::size_t index = aIndex, result;
   char32_t codePoint = 0, nextCodePoint;
   bool decimal = false;
@@ -1257,7 +1295,7 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
   if (index >= aText.size())
     return(nPos);
   codePoint = getCP(aText, index);
-  if (!isDigit(codePoint, aAttrs) && (codePoint != config.posSign) && (codePoint != config.negSign) && (codePoint != config.decimalPoint))
+  if (!isDigit(codePoint, aAttrs) && (codePoint != cfg.posSign) && (codePoint != cfg.negSign) && (codePoint != cfg.decimalPoint))
     return(nPos);
   codePoint = 0;
 
@@ -1271,14 +1309,14 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
         // preceeded by digit -> not start of number
         return(nPos);
 
-      if (isLetter(codePoint) || (codePoint == config.decimalPoint)) {
+      if (isLetter(codePoint) || (codePoint == cfg.decimalPoint)) {
         // decimal point, if not end of sentence -> quit
         if (findEOS(aText, curPos) == nPos)
           if (!aAttrs[SP_ATTR_EMBEDDED])
             // preceeded by letter or decimal point, cannot be a number unless we are looking for embedded digits
             return(nPos);
       }    
-      if (!aNoSign && ((codePoint == config.posSign) || (codePoint == config.negSign))) {
+      if (!aNoSign && ((codePoint == cfg.posSign) || (codePoint == cfg.negSign))) {
         curPos = getPrevCP(aText, curPos);
         if (curPos != nPos) {
           codePoint = getCP(aText, curPos);
@@ -1302,7 +1340,7 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
       digit = true;
       thousands = false;
       advance = true;      
-    } else if ((codePoint == config.posSign) || (codePoint == config.negSign)) {
+    } else if ((codePoint == cfg.posSign) || (codePoint == cfg.negSign)) {
       // +/- -> advance unless number has begun
       if (index != aIndex) 
         break;
@@ -1311,7 +1349,7 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
         return(nPos);
       thousands = false;
       advance = true;      
-    } else if (codePoint == config.decimalPoint) {
+    } else if (codePoint == cfg.decimalPoint) {
       // decimal point, break if second occurence or integer is expected 
       if (aAttrs[SP_ATTR_INT]) {
         // see if number is a real -> break
@@ -1342,7 +1380,7 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
       decimal = true;  
       thousands = false;
       advance = true;      
-    } else if (codePoint == config.thousandsSep) {
+    } else if (codePoint == cfg.thousandsSep) {
       // thousands separator
       if (aAttrs[SP_ATTR_EMBEDDED]) {
         // embedded number (digits only), break
