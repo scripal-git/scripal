@@ -13,7 +13,7 @@ headers will be under **/usr/include/scripal**, binary in **/usr/bin**, libs and
 the config file is created in **~/.config/scripal** on first startup of program or library 
 
 ### Fedora (AMD64, lastest versions)
-install deb package:  [https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.7/scripal.fedora.1.0.7.x84_64.rpm](https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.7/scripal.fedora.1.0.7.x84_64.rpm) <br>
+install rpm package:  [https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.7/scripal.fedora.1.0.7.x86_64.rpm](https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.7/scripal.fedora.1.0.7.x86_64.rpm) <br>
 headers will be under **/usr/include/scripal**, binary in **/usr/bin**, libs and others in **/usr/lib64/scripal**<br>
 the config file is created in **~/.config/scripal** on first startup of program or library 
 

@@ -70,7 +70,7 @@ fpm "${parms[@]}" "${debParms[@]}" -p "$outDir/scripal.debian_${version}_amd64.d
 # Fedora/RedHat use /usr/lib64
 mv "$root/usr/lib" "$root/usr/lib64"
 fpm "${parms[@]}" -t rpm --rpm-user root --rpm-group root --rpm-auto-add-directories --rpm-use-file-permissions \
-  -p "$outDir/scripal.fedora.${version}.x84_64.rpm" .
+  -p "$outDir/scripal.fedora.${version}.x86_64.rpm" .
 
 # library archive the npm package downloads from the GitHub release
 tar -cJf "$outDir/scripal-so-linux-x64.tar.xz" --owner=0 --group=0 -C "$cmakeDir" libscripal.so

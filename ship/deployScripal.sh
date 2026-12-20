@@ -131,7 +131,7 @@ done
 cd "$rootDir"
 
 assets=(
-  "scripal.ubuntu_${version}_amd64.deb" "scripal.debian_${version}_amd64.deb" "scripal.fedora.${version}.x84_64.rpm"
+  "scripal.ubuntu_${version}_amd64.deb" "scripal.debian_${version}_amd64.deb" "scripal.fedora.${version}.x86_64.rpm"
   scripal-so-linux-x64.tar.xz scripal-dll-win32-x64.tar.xz scripalWin.zip
   scripalC.zip scripalC++.zip scripalCS.zip scripalJava.zip scripalPython.zip scripalJS.zip
 )
@@ -206,6 +206,21 @@ for a in scripal-so-linux-x64.tar.xz scripal-dll-win32-x64.tar.xz; do
   curl -sfL -o "$tmp" "$base/$a" || die "cannot download $base/$a"
   cmp -s "$tmp" "$outDir/$a" || die "$a in the release differs from $outDir/$a"
 done
+
+info "checking the download links in docs/InstallPackage.md"
+links=$(grep -oE 'https://github\.com/[^])[:space:]]+' docs/InstallPackage.md | sort -u)
+[ -n "$links" ] || die "no download links found in docs/InstallPackage.md"
+stale=$(grep -oE 'releases/download/[^/]+/' docs/InstallPackage.md | sort -u | grep -v "releases/download/$tag/" || true)
+[ -z "$stale" ] || die "docs/InstallPackage.md still links to another release: $stale"
+for a in "${assets[@]}"; do
+  case "$a" in scripal-so-linux-x64.tar.xz|scripal-dll-win32-x64.tar.xz) continue ;; esac
+  grep -F "$base/$a" docs/InstallPackage.md >/dev/null || die "docs/InstallPackage.md has no link to $a"
+done
+for u in $links; do
+  code=$(curl -s -o /dev/null -L -w '%{http_code}' "$u")
+  [ "$code" = 200 ] || die "link in docs/InstallPackage.md returns $code: $u"
+done
+echo "all $(wc -w <<<"$links") links return 200"
 
 # ---------------------------------------------------------------- npm
 npmPublished() { npm view "$1@$2" version --prefer-online >/dev/null 2>&1; }
