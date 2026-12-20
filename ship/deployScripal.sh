@@ -5,8 +5,9 @@
 ## usage:  ship/deployScripal.sh [--dry-run]       (from any directory, do NOT use sudo)
 ##
 ## before: 1. set VERSION in inc/definitions.hpp (e.g. 1.0.7), commit and push it to main
-##         2. build on Windows and put exactly these files into ship/<version>/:
-##              scripal.exe  scripal.dll  scripal.lib
+##         2. Windows files in ship/<version>/: scripal.exe  scripal.dll  scripal.lib
+##            if they are missing, the script builds them with GitHub Actions
+##            (.github/workflows/windows-build.yml) and downloads them
 ##
 ## the script then
 ##   - builds the Linux binaries and packages (ship.sh) and runs the tests
@@ -66,6 +67,29 @@ if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
   $dryRun && echo "warning: main is not in sync with origin/main" || die "main is not in sync with origin/main (pull or push first)"
 fi
 
+# ---------------------------------------------------------------- Windows files
+winMissing=false
+for f in scripal.exe scripal.dll scripal.lib; do [ -f "$outDir/$f" ] || winMissing=true; done
+if $winMissing; then
+  command -v gh >/dev/null && gh auth status >/dev/null 2>&1 || die "Windows files missing in $outDir, and GitHub CLI is not available to build them"
+  [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || die "Windows build needs the current commit on GitHub: push main first"
+  confirm "Windows files missing in $outDir: build them with GitHub Actions (takes about 5 to 15 minutes)?"
+  head=$(git rev-parse HEAD)
+  gh workflow run windows-build.yml -R "$repo" --ref main
+  runId=""
+  for _ in $(seq 24); do      # wait up to 2 minutes for the run to appear
+    sleep 5
+    runId=$(gh run list -R "$repo" --workflow windows-build.yml --branch main --event workflow_dispatch \
+              --json databaseId,headSha,status --jq "[.[] | select(.headSha == \"$head\")][0].databaseId // empty")
+    [ -n "$runId" ] && break
+  done
+  [ -n "$runId" ] || die "Windows build did not start, see https://github.com/$repo/actions"
+  info "waiting for Windows build $runId (https://github.com/$repo/actions/runs/$runId)"
+  gh run watch "$runId" -R "$repo" --exit-status --interval 30 >/dev/null \
+    || die "Windows build failed, see: gh run view $runId -R $repo --log-failed"
+  mkdir -p "$outDir"
+  gh run download "$runId" -R "$repo" -n scripal-windows-x64 -D "$outDir"
+fi
 for f in scripal.exe scripal.dll scripal.lib; do
   [ -f "$outDir/$f" ] || die "Windows file missing: $outDir/$f"
 done
