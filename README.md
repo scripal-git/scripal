@@ -15,13 +15,15 @@ It gives the user hands-on control over linear execution speed ( O(n) ). Simple 
 
 ### Use with AI agents (MCP)
 
-Scripal is available as an [MCP server](wrapper/mcp/README.md), so Claude, Cursor, VS Code Copilot and other AI tools can find numbers in ranges, match patterns and fuzzy-search text exactly, without guessing or writing regex.
+Scripal is available as an [MCP server](wrapper/mcp/README.md), so AI tools can find numbers in ranges, match patterns and fuzzy-search text exactly, without guessing or writing regex.
+
+It works with every AI client that runs local MCP servers: Claude Code, Claude Desktop, Cursor, VS Code (GitHub Copilot), Windsurf, Gemini CLI, OpenAI Codex CLI, Cline, Zed and others. For example in Claude Code:
 
 ```bash
 claude mcp add scripal -- npx -y scripal-mcp@latest
 ```
 
-See [wrapper/mcp/README.md](wrapper/mcp/README.md) for Claude Desktop, Cursor and VS Code setup.
+Every other client starts the same command, `npx -y scripal-mcp@latest`. See [wrapper/mcp/README.md](wrapper/mcp/README.md) for the setup of each client. Runs on Linux x64 and Windows x64 with Node.js 18 or newer.
 
 **cases:**
  

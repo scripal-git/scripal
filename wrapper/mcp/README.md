@@ -66,7 +66,45 @@ Add this to `.vscode/mcp.json`:
 }
 ```
 
-Any other MCP client works the same way: run `npx -y scripal-mcp@latest` over stdio.
+### Windsurf
+
+Add this to `~/.codeium/windsurf/mcp_config.json` (*Windsurf Settings → Cascade → MCP Servers*):
+
+```json
+{
+  "mcpServers": {
+    "scripal": { "command": "npx", "args": ["-y", "scripal-mcp@latest"] }
+  }
+}
+```
+
+### Gemini CLI
+
+Add this to `~/.gemini/settings.json` (or `.gemini/settings.json` in your project):
+
+```json
+{
+  "mcpServers": {
+    "scripal": { "command": "npx", "args": ["-y", "scripal-mcp@latest"] }
+  }
+}
+```
+
+### OpenAI Codex CLI
+
+Add this to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.scripal]
+command = "npx"
+args = ["-y", "scripal-mcp@latest"]
+```
+
+### Other clients
+
+Cline, Continue, Zed, JetBrains AI Assistant and every other client that runs local MCP servers work the same way: configure a stdio server with the command `npx` and the arguments `-y scripal-mcp@latest`. Most of them use the same `mcpServers` JSON as above.
+
+Web-based assistants like ChatGPT only connect to remote MCP servers over HTTP. They cannot start a local server, so scripal-mcp does not work there.
 
 ## Using it
 
@@ -166,6 +204,7 @@ matchEnd find( [1000,5000] ); loop
 
 ## Requirements and limitations
 
+- Tested with Claude Code and the official MCP SDK client; the other clients use the same standard stdio protocol.
 - Needs the Scripal library 1.0.6 or newer (the `embedded` keyword, fixed open ranges `[min,@]` and `tag` after `matchEnd`). A number right after a matched prefix, as in `'ATX-' int[103,206]`, needs 1.0.7.
 - The native library is available for Linux x64 and Windows x64 only.
 
