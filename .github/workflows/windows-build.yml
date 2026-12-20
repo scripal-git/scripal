@@ -10,8 +10,6 @@ name: Windows build
 
 on:
   workflow_dispatch:
-  push:
-    branches: [windows-build]
 
 env:
   POCO_TAG: poco-1.14.1-release      # same Poco version as the Linux build
