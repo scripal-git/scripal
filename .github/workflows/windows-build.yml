@@ -19,11 +19,11 @@ jobs:
   build:
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Cache Poco
         id: cache-poco
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: C:\poco
           key: poco-${{ env.POCO_TAG }}-vs2022-x64-static-mt-md-v1
@@ -57,7 +57,7 @@ jobs:
           Get-ChildItem C:\poco\lib64
           Remove-Item -Recurse -Force C:\poco\build-mt-ON, C:\poco\build-mt-OFF, C:\poco\.git
 
-      - uses: microsoft/setup-msbuild@v2
+      - uses: microsoft/setup-msbuild@v3
 
       - name: Build Scripal
         run: msbuild win\scripal.sln /m /p:Configuration=Release /p:Platform=x64 /v:minimal
@@ -85,7 +85,7 @@ jobs:
           if ($r -notmatch '"ATX-103"' -or $r -match 'ATX-207') { throw "ATX check failed" }
           Write-Output "tests passed"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: scripal-windows-x64
           path: out\*
