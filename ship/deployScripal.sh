@@ -1,88 +1,227 @@
 #!/bin/bash
 
-# prepare scripalweb/downloads , take files and zip them, remember to set symbolic links afterwards
+## Release Scripal: build, test, package, GitHub release, npm and MCP Registry
+##
+## usage:  ship/deployScripal.sh [--dry-run]       (from any directory, do NOT use sudo)
+##
+## before: 1. set VERSION in inc/definitions.hpp (e.g. 1.0.7), commit and push it to main
+##         2. build on Windows and put exactly these files into ship/<version>/:
+##              scripal.exe  scripal.dll  scripal.lib
+##
+## the script then
+##   - builds the Linux binaries and packages (ship.sh) and runs the tests
+##   - creates the release files in ship/<version>/:
+##       deb/rpm packages, scripal-so-linux-x64.tar.xz, scripal-dll-win32-x64.tar.xz,
+##       scripalWin.zip, scripalC.zip, scripalC++.zip, scripalCS.zip, scripalJava.zip,
+##       scripalPython.zip, scripalJS.zip (only files tracked by git)
+##   - updates the download links (wrapper/js/install.js, docs/InstallPackage.md),
+##     bumps the npm package versions (scripal, scripal-mcp), commits and tags Scripal-<version>
+##   - pushes main and the tag, creates the GitHub release with all files
+##   - checks the npm package against the release, publishes scripal and scripal-mcp to npm
+##     and scripal-mcp to the MCP Registry
+## Every step that changes something outside this machine asks first.
+## The script can be run again after an error: finished steps are detected and skipped.
+##
+## --dry-run: build, test and package only, nothing is committed, pushed or published
+##
+## needs: cmake, fpm, rpmbuild (see ship.sh), zip, xz, node/npm, gh (GitHub CLI, logged in),
+##        mcp-publisher
 
-# copy Windows package and Linux packages to ../../scripalweb/downloads/linux and ../win
-if ! [ -d "../../scripalweb/downloads" ]; then
-  echo "/scripalweb/downloads does not exist"
-  exit 1
+set -euo pipefail
+umask 022
+
+shipDir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+rootDir="$(dirname "$shipDir")"
+dryRun=false
+[ "${1:-}" = "--dry-run" ] && dryRun=true
+
+info()    { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
+die()     { printf '\033[31merror: %s\033[0m\n' "$*" >&2; exit 1; }
+confirm() { local a; read -r -p "$1 [y/N] " a; [ "$a" = "y" ] || [ "$a" = "Y" ] || die "stopped"; }
+
+# ---------------------------------------------------------------- checks
+[ "$(id -u)" -ne 0 ] || die "do not run with sudo"
+for tool in git cmake zip xz tar node npm curl; do
+  command -v "$tool" >/dev/null || die "$tool is missing"
+done
+if ! $dryRun; then
+  command -v gh >/dev/null || die "GitHub CLI missing: sudo apt install gh, then gh auth login"
+  gh auth status >/dev/null 2>&1 || die "GitHub CLI not logged in: gh auth login"
+  command -v mcp-publisher >/dev/null || die "mcp-publisher missing, see https://github.com/modelcontextprotocol/registry"
 fi
 
-# pull latest scripal
-git -C ../ pull
+cd "$rootDir"
+version=$(grep -Po '(?<=\bVERSION  = ")\d+(\.\d+)*' inc/definitions.hpp)
+tag="Scripal-$version"
+outDir="$shipDir/$version"
+repo="scripal-git/scripal"
+info "releasing Scripal $version ($tag)$($dryRun && echo ', dry run')"
 
-cd ../../scripalweb/downloads
-
-if ! [ -f "./win/scripal.exe" ]; then
-  echo "cannot cd into directory downloads or Windows scripal.exe not present"
-  exit 1
+[ "$(git branch --show-current)" = "main" ] || die "not on branch main"
+git fetch -q origin
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+  $dryRun && echo "warning: uncommitted changes (allowed in a dry run)" || die "uncommitted changes, commit or stash them first"
+fi
+if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+  $dryRun && echo "warning: main is not in sync with origin/main" || die "main is not in sync with origin/main (pull or push first)"
 fi
 
-if ! [ -f "./linux/libscripal.so" ]; then
-  echo "cannot cd into directory downloads or Linux libscripal.so not present"
-  exit 1
+for f in scripal.exe scripal.dll scripal.lib; do
+  [ -f "$outDir/$f" ] || die "Windows file missing: $outDir/$f"
+done
+strings "$outDir/scripal.dll" | grep -x "$version" >/dev/null || die "scripal.dll does not contain version $version, is it the right build?"
+
+# ---------------------------------------------------------------- Linux build, packages, tests
+info "building Linux binaries and packages"
+"$shipDir/ship.sh"
+
+info "running tests"
+./scripal -e 2>&1 | grep "all results match" >/dev/null || die "examples failed (./scripal -e)"
+./scripal -m 2>&1 | grep "all results match" >/dev/null || die "main tests failed (./scripal -m)"
+if ./scripal --unittest=fixes 2>&1 | grep FAIL >/dev/null; then die "unit tests failed (./scripal --unittest=fixes)"; fi
+git checkout -q -- test/ 2>/dev/null || true      # some tests write into test/
+if [ -d wrapper/mcp/node_modules ]; then
+  (cd wrapper/mcp && SCRIPAL_LIB="$rootDir/cmake-build/libscripal.so" node test/smoke.js >/dev/null) \
+    || die "MCP tests failed (cd wrapper/mcp && npm test)"
+else
+  echo "skipping MCP tests: run npm install in wrapper/mcp to include them"
 fi
-cd linux
-rm -f scripal-so-linux-x64.tar.xz
-tar -cJf scripal-so-linux-x64.tar.xz  libscripal.so
-cd ..
 
-rm -f ./win/scripalWin.zip
-rm -f ./win/scripal-dll-win32-x64.tar.xz
-cp -fr ../../scripal/test ./win
-rm -fr ./win/inc
-cp -fr ../../scripal/inc ./win
-cd win
-zip -r ../scripalWin.zip .
-tar -cJf ../scripal-dll-win32-x64.tar.xz scripal.dll
-cd ..
-rm -fr ./win/*
-mv scripalWin.zip ./win
-mv scripal-dll-win32-x64.tar.xz ./win
+# ---------------------------------------------------------------- release files
+info "creating release files in $outDir"
+cd "$outDir"
+rm -f scripal-dll-win32-x64.tar.xz scripalWin.zip scripalC.zip scripalC++.zip scripalCS.zip \
+      scripalJava.zip scripalPython.zip scripalJS.zip
+tar -cJf scripal-dll-win32-x64.tar.xz --owner=0 --group=0 scripal.dll
 
-rm -rf wrapper
-cp -r ../../scripal/wrapper wrapper
+stage="$(mktemp -d)"
+trap 'rm -rf "$stage"' EXIT
+cp scripal.exe scripal.dll scripal.lib "$stage"
+(cd "$rootDir" && git ls-files -z -- inc test | xargs -0 cp --parents -t "$stage")
+(cd "$stage" && zip -qr -X "$outDir/scripalWin.zip" .)
 
-cd ./wrapper
+for pair in c:C c++:C++ cs:CS java:Java python:Python js:JS; do
+  dir="${pair%%:*}"; name="${pair##*:}"
+  (cd "$rootDir/wrapper/$dir" && git ls-files -z . | xargs -0 zip -q -X "$outDir/scripal$name.zip")
+done
+cd "$rootDir"
 
-cd ./c
-zip -r ../scripalC.zip .
-cd ..
-rm -rf ./c/.*  2> /dev/null
-rm -rf ./c/*
-mv scripalC.zip ./c/
+assets=(
+  "scripal.ubuntu_${version}_amd64.deb" "scripal.debian_${version}_amd64.deb" "scripal.fedora.${version}.x84_64.rpm"
+  scripal-so-linux-x64.tar.xz scripal-dll-win32-x64.tar.xz scripalWin.zip
+  scripalC.zip scripalC++.zip scripalCS.zip scripalJava.zip scripalPython.zip scripalJS.zip
+)
+for a in "${assets[@]}"; do [ -s "$outDir/$a" ] || die "release file missing: $a"; done
+ls -l "$outDir"
 
-cd ./c++
-zip -r ../scripalC++.zip .
-cd ..
-rm -rf ./c++/.*  2> /dev/null
-rm -rf ./c++/*
-mv scripalC++.zip ./c++/
+if $dryRun; then
+  info "dry run finished: nothing was committed, pushed or published"
+  exit 0
+fi
 
-cd ./cs
-zip -r ../scripalCS.zip .
-cd ..
-rm -rf ./cs/.*  2> /dev/null
-rm -rf ./cs/*
-mv scripalCS.zip ./cs/
+# ---------------------------------------------------------------- versions, links, commit, tag
+jsPkg="$rootDir/wrapper/js/package.json"
+mcpPkg="$rootDir/wrapper/mcp/package.json"
+if grep -q "releases/download/$tag'" wrapper/js/install.js; then
+  info "download links already point to $tag, skipping version bump"
+else
+  info "updating download links and npm package versions"
+  oldTag=$(grep -Po "(?<=releases/download/)Scripal-[0-9.]+(?=')" wrapper/js/install.js)
+  sed -i "s|releases/download/$oldTag'|releases/download/$tag'|" wrapper/js/install.js
+  oldVersion="${oldTag#Scripal-}"
+  sed -i "s|${oldVersion//./\\.}|$version|g" docs/InstallPackage.md
+  (cd wrapper/js && npm version patch --no-git-tag-version >/dev/null)
+  jsVersion=$(node -p "require('$jsPkg').version")
+  (cd wrapper/mcp && npm version patch --no-git-tag-version >/dev/null)
+  node -e '
+    const fs = require("fs");
+    const [mcpPkg, serverJson, jsVersion] = process.argv.slice(1);
+    const p = JSON.parse(fs.readFileSync(mcpPkg));
+    p.dependencies.scripal = "^" + jsVersion;
+    fs.writeFileSync(mcpPkg, JSON.stringify(p, null, 2) + "\n");
+    const s = JSON.parse(fs.readFileSync(serverJson));
+    s.version = p.version;
+    for (const pk of s.packages || []) pk.version = p.version;
+    fs.writeFileSync(serverJson, JSON.stringify(s, null, 2) + "\n");
+  ' "$mcpPkg" "$rootDir/wrapper/mcp/server.json" "$jsVersion"
+  git diff --stat
+  confirm "commit these changes as 'Release $version'?"
+  git add wrapper/js/install.js wrapper/js/package.json wrapper/mcp/package.json wrapper/mcp/package-lock.json wrapper/mcp/server.json docs/InstallPackage.md
+  git commit -q -m "Release $version"
+fi
+jsVersion=$(node -p "require('$jsPkg').version")
+mcpVersion=$(node -p "require('$mcpPkg').version")
+echo "npm: scripal $jsVersion, scripal-mcp $mcpVersion"
 
-cd ./js
-zip -r ../scripalJS.zip .
-cd ..
-rm -rf ./js/.*  2> /dev/null
-rm -rf ./js/*
-mv scripalJS.zip ./js/
+if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+  echo "tag $tag exists"
+else
+  git tag -a "$tag" -m "Scripal $version"
+fi
 
-cd ./python
-zip -r ../scripalPython.zip .
-cd ..
-rm -rf ./python/.*  2> /dev/null
-rm -rf ./python/*
-mv scripalPython.zip ./python/
+if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ] || ! git ls-remote --exit-code --tags origin "$tag" >/dev/null; then
+  confirm "push main and tag $tag to GitHub?"
+  git push origin main
+  git push origin "$tag"
+fi
 
-cd ./java
-zip -r ../scripalJava.zip .
-cd ..
-rm -rf ./java/.*  2> /dev/null
-rm -rf ./java/*
-mv scripalJava.zip ./java/
+# ---------------------------------------------------------------- GitHub release
+files=(); for a in "${assets[@]}"; do files+=("$outDir/$a"); done
+if gh release view "$tag" -R "$repo" >/dev/null 2>&1; then
+  confirm "release $tag exists, upload (and replace) the ${#assets[@]} files?"
+  gh release upload "$tag" -R "$repo" --clobber "${files[@]}"
+else
+  confirm "create GitHub release $tag with ${#assets[@]} files?"
+  gh release create "$tag" -R "$repo" --verify-tag --title "Scripal Version $version" --notes "New version $version" "${files[@]}"
+fi
+
+info "checking the release downloads"
+base="https://github.com/$repo/releases/download/$tag"
+for a in scripal-so-linux-x64.tar.xz scripal-dll-win32-x64.tar.xz; do
+  tmp="$stage/check-$a"
+  curl -sfL -o "$tmp" "$base/$a" || die "cannot download $base/$a"
+  cmp -s "$tmp" "$outDir/$a" || die "$a in the release differs from $outDir/$a"
+done
+
+# ---------------------------------------------------------------- npm
+npmPublished() { npm view "$1@$2" version --prefer-online >/dev/null 2>&1; }
+
+npmPublish() {   # dir name version
+  if npmPublished "$2" "$3"; then echo "$2 $3 is already on npm"; return; fi
+  npm whoami >/dev/null 2>&1 || { info "npm login"; npm login; }
+  confirm "publish $2 $3 to npm?"
+  local otp
+  read -r -p "npm one-time password (empty if you use none): " otp
+  (cd "$1" && npm publish ${otp:+--otp="$otp"})
+  info "waiting until $2 $3 is visible on npm"
+  for _ in $(seq 60); do npmPublished "$2" "$3" && return; sleep 15; done
+  die "$2 $3 did not appear on npm within 15 minutes, run the script again later"
+}
+
+info "checking the scripal npm package against the release"
+check="$stage/npmcheck"
+mkdir -p "$check/app"
+(cd wrapper/js && npm pack --pack-destination "$check" >/dev/null 2>&1)
+(cd "$check/app" && npm init -y >/dev/null && npm install --no-audit --no-fund "$check/scripal-$jsVersion.tgz" >/dev/null 2>&1) \
+  || die "installing the packed scripal package failed"
+cmp -s "$check/app/node_modules/scripal/libscripal.so" cmake-build/libscripal.so \
+  || die "the scripal npm package did not download the library of this release"
+
+npmPublish "$rootDir/wrapper/js" scripal "$jsVersion"
+npmPublish "$rootDir/wrapper/mcp" scripal-mcp "$mcpVersion"
+
+# ---------------------------------------------------------------- MCP Registry
+info "MCP Registry"
+mcpName=$(node -p "require('$mcpPkg').mcpName")
+if curl -s "https://registry.modelcontextprotocol.io/v0/servers?search=$mcpName" | grep "\"version\": *\"$mcpVersion\"" >/dev/null; then
+  echo "$mcpName $mcpVersion is already in the MCP Registry"
+else
+  confirm "publish $mcpName $mcpVersion to the MCP Registry?"
+  (cd wrapper/mcp && mcp-publisher publish) || {
+    info "logging in to the MCP Registry"
+    (cd wrapper/mcp && mcp-publisher login github && mcp-publisher publish)
+  }
+fi
+
+info "Scripal $version released: https://github.com/$repo/releases/tag/$tag"
+echo "npm: scripal $jsVersion, scripal-mcp $mcpVersion"
