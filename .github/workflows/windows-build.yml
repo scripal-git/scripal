@@ -1,0 +1,94 @@
+# Builds the Windows release files scripal.exe, scripal.dll and scripal.lib with Visual Studio 2022
+# (win/scripal.sln, Release|x64) against static Poco libraries, and runs the tests.
+# Result: artifact "scripal-windows-x64" with the three files.
+#
+# start: gh workflow run windows-build.yml --ref main
+# fetch: gh run download <run id> -n scripal-windows-x64 -D ship/<version>
+# (ship/deployScripal.sh does both)
+
+name: Windows build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [windows-build]
+
+env:
+  POCO_TAG: poco-1.14.1-release      # same Poco version as the Linux build
+  POCO_BASE: C:\poco                 # used by the .vcxproj files: headers in the source tree, libraries in lib64
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Poco
+        id: cache-poco
+        uses: actions/cache@v4
+        with:
+          path: C:\poco
+          key: poco-${{ env.POCO_TAG }}-vs2022-x64-static-mt-md-v1
+
+      # static Poco libraries in both runtime variants, named as the .vcxproj files expect:
+      # Poco<Lib>mt.lib (static runtime: exe, lib) and Poco<Lib>md.lib (DLL runtime: dll)
+      - name: Build Poco
+        if: steps.cache-poco.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          git clone --depth 1 -b $env:POCO_TAG https://github.com/pocoproject/poco.git C:\poco
+          $options = @(
+            '-DBUILD_SHARED_LIBS=OFF', '-DENABLE_TESTS=OFF', '-DENABLE_SAMPLES=OFF',
+            '-DENABLE_FOUNDATION=ON', '-DENABLE_ENCODINGS=ON', '-DENABLE_JSON=ON', '-DENABLE_XML=ON',
+            '-DENABLE_UTIL=ON', '-DENABLE_ZIP=ON',
+            '-DENABLE_NET=OFF', '-DENABLE_NETSSL=OFF', '-DENABLE_NETSSL_WIN=OFF', '-DENABLE_CRYPTO=OFF',
+            '-DENABLE_JWT=OFF', '-DENABLE_DATA=OFF', '-DENABLE_DATA_SQLITE=OFF', '-DENABLE_DATA_MYSQL=OFF',
+            '-DENABLE_DATA_POSTGRESQL=OFF', '-DENABLE_DATA_ODBC=OFF', '-DENABLE_MONGODB=OFF', '-DENABLE_REDIS=OFF',
+            '-DENABLE_PDF=OFF', '-DENABLE_SEVENZIP=OFF', '-DENABLE_APACHECONNECTOR=OFF', '-DENABLE_CPPPARSER=OFF',
+            '-DENABLE_POCODOC=OFF', '-DENABLE_PAGECOMPILER=OFF', '-DENABLE_PAGECOMPILER_FILE2PAGE=OFF',
+            '-DENABLE_ACTIVERECORD=OFF', '-DENABLE_ACTIVERECORD_COMPILER=OFF', '-DENABLE_PROMETHEUS=OFF'
+          )
+          foreach ($mt in 'ON', 'OFF') {
+            cmake -S C:\poco -B "C:\poco\build-mt-$mt" -G "Visual Studio 17 2022" -A x64 "-DPOCO_MT=$mt" @options
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            cmake --build "C:\poco\build-mt-$mt" --config Release --parallel
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          New-Item -ItemType Directory -Force C:\poco\lib64 | Out-Null
+          Get-ChildItem -Recurse C:\poco\build-mt-*\lib -Filter *.lib | Copy-Item -Destination C:\poco\lib64
+          Get-ChildItem C:\poco\lib64
+          Remove-Item -Recurse -Force C:\poco\build-mt-ON, C:\poco\build-mt-OFF, C:\poco\.git
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Build Scripal
+        run: msbuild win\scripal.sln /m /p:Configuration=Release /p:Platform=x64 /v:minimal
+
+      - name: Collect files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item win\x64\Release\cli\scripal.exe, win\x64\Release\dll\scripal.dll, win\x64\Release\lib\scripal.lib out\
+          Get-ChildItem out
+
+      - name: Test
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path inc\definitions.hpp -Pattern 'VERSION  = "([0-9.]+)"').Matches[0].Groups[1].Value
+          $usage = (& out\scripal.exe '-?' | Select-Object -First 1)
+          Write-Output $usage
+          if ($usage -notmatch [regex]::Escape($version)) { throw "scripal.exe does not report version $version" }
+          $examples = (& out\scripal.exe -e) -join "`n"
+          if ($examples -notmatch 'all results match') { Write-Output $examples; throw "examples failed" }
+          $main = (& out\scripal.exe -m) -join "`n"
+          if ($main -notmatch 'all results match') { Write-Output $main; throw "main tests failed" }
+          $r = (& out\scripal.exe "matchEnd find( 'ATX-' int[103,206] ); loop" "ATX-103 ATX-207") -join "`n"
+          Write-Output $r
+          if ($r -notmatch '"ATX-103"' -or $r -match 'ATX-207') { throw "ATX check failed" }
+          Write-Output "tests passed"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scripal-windows-x64
+          path: out\*
+          if-no-files-found: error
