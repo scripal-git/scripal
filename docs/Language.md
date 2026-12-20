@@ -293,7 +293,8 @@ attributes further specify the behaviour of operands
   will match 'a145b' or '.145.' at the end of a sentence<br>
   an embedded number consists of digits only: in '7.5' the numbers 7 and 5 are found separately<br>
   a sign is ignored if no negative numbers are searched: embedded[0,1000] finds 300 in 'hgf-300-GHT' (and 42 in '-42'), embedded[-1000,1000] finds -300<br>
-  with hex, oct or bin an embedded number must not be followed by a letter, since letters may be digits there: 'embedded hex' finds '1F' in '0x1F', but not 'b' in 'but'
+  with hex, oct or bin an embedded number must not be preceded or followed by a letter, since letters may be digits there: 'embedded hex' finds '1F' in '0x1F', but not 'b' in 'but' or 'e' in 'value'. Only the prefixes 0x, 0o and 0b may come directly before the number (since version 1.0.7).<br>
+  words made of hex digits only, like 'cafe', 'bad' or 'beef', are valid hex numbers and are found
 
 - <b>hex</b>                             : use hexadecimal format<br>
 (use for number matching only)

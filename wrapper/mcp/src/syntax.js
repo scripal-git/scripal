@@ -38,7 +38,8 @@ A pattern is a small program run left to right over the text. Statements end wit
 - [1900,@]                 @ = infinity: every number from 1900 on
 - int[-200,200]            integers only
 - embedded[0,255]          digits anywhere, also inside words: A17, ID45ctx, #45, hgf-300-GHT (no decimal point)
-- hex[1,ff00] oct[..] bin[..]   number bases; combine: embedded hex[1,ff00]
+- hex[1,ff00] oct[..] bin[..]   number bases; combine: embedded hex[1,ff00] (finds 1F in 0x1F, not e in value;
+                           words of hex letters only, like cafe or bad, are valid hex numbers)
 - word letter digit char char[65,90] space blank(all whitespace) eol
 - bow eow bos eos bol bot eot   begin/end of word, sentence, line, text (positions only)
 - #name#                   text remembered with the name operator

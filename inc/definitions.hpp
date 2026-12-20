@@ -73,6 +73,9 @@ namespace Scripal {
 // library version
 const std::string VERSION  = "1.0.7";
 // V_1.0.7
+// embedded hex/oct/bin: no letter before the number except the prefixes 0x, 0o, 0b ('e' in 'value' is no hex number)
+// CMake: *_d targets (Poco linked dynamically) excluded from the default build, no parallel overwrite
+// speed: quick exit in findNumber, ASCII fast paths
 // a number directly after matched text is not checked for a letter or sign before it: 'ATX-' int[103,206] finds ATX-103
 // V_1.0.6
 // security and logic fixes: no shell in callSystem, unique temp files, open ranges [x,@],

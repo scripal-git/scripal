@@ -53,8 +53,15 @@ add_executable(
   ${scripal_SRC}
 )
 
+# The *_d targets link Poco dynamically (installed Poco packages), the others statically.
+# Both variants write the same files (scripal, libscripal.so, libscripal.a), they are alternatives:
+# build either "scripal a_scripal so_scripal" or "scripal_d a_scripal_d so_scripal_d".
+# The *_d targets are not part of the default build, otherwise a parallel "cmake --build" / "make -j"
+# builds both variants at once and they overwrite each other's files.
+# When switching between the variants, delete ../scripal, libscripal.so and libscripal.a (or run
+# "cmake --build . --target clean"), make does not relink files last written by the other variant.
 add_executable(
-  scripal_d 
+  scripal_d EXCLUDE_FROM_ALL
   ${scripal_SRC}
 )
 
@@ -69,12 +76,12 @@ add_library(
 )
 
 add_library(
-  so_scripal_d SHARED
+  so_scripal_d SHARED EXCLUDE_FROM_ALL
   ${scripal_SRC}
 )
 
 add_library(
-  a_scripal_d STATIC
+  a_scripal_d STATIC EXCLUDE_FROM_ALL
   ${scripal_SRC}
 )
 add_compile_definitions(_SCRIPAL=1)

@@ -32,12 +32,16 @@ outDir="$shipDir/$version"
 mkdir -p "$outDir"
 echo "building Scripal $version into $outDir"
 
-# build release versions, one target at a time:
-# scripal/scripal_d and so_scripal/so_scripal_d write the same file and break parallel builds
+# build release versions (Poco linked statically)
+# remove the output files first: the *_d targets (Poco linked dynamically) write the same files,
+# and make would not relink them if they were last built by a *_d target
 cmake -S "$cmakeDir" -B "$cmakeDir" -D CMAKE_BUILD_TYPE=Release
-for target in scripal a_scripal so_scripal; do
-  cmake --build "$cmakeDir" --target "$target"
-done
+rm -f "$rootDir/scripal" "$cmakeDir/libscripal.so" "$cmakeDir/libscripal.a"
+cmake --build "$cmakeDir" --target scripal a_scripal so_scripal -j "$(nproc)"
+if ldd "$rootDir/scripal" "$cmakeDir/libscripal.so" | grep Poco >/dev/null; then
+  echo "scripal or libscripal.so links Poco dynamically, packages would not run without Poco" >&2
+  exit 1
+fi
 
 # stage the package tree in a temporary directory
 stage="$(mktemp -d)"

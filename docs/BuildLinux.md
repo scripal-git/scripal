@@ -92,6 +92,8 @@ to build with position independent code (needs special position independent Poco
 cmake --build . --target scripal a_scripal so_scripal 
 </pre>
 
+Both variants write the same files (scripal, libscripal.so, libscripal.a). A plain 'cmake --build .' builds only scripal, a_scripal and so_scripal; the *_d targets must be named. When switching between the variants, run 'cmake --build . --target clean' first, otherwise files last built by the other variant are not relinked.
+
 to switch between release and debug configs, instead of standard configure  with 'cmake .' use
 
 <pre>

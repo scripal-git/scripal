@@ -709,6 +709,24 @@ static std::vector<TFExmpl> testExamples = {
   {"Größe-12"}
 },
 
+{ "task: embedded hex not taken from the end of a word",
+  "matchEnd find( embedded hex[0,ffff] ); loop",
+  "value is 0x1F, id-1F-x, #FF00, 0X2a",
+  {"1F", "1F", "FF00", "2a"}
+},
+
+{ "task: embedded oct and bin only after their prefix or a non-letter",
+  "matchEnd find( embedded oct[0,777] ); loop",
+  "0o17 x17 so 7",
+  {"17", "7"}
+},
+
+{ "task: embedded bin only after its prefix or a non-letter",
+  "matchEnd find( embedded bin[0,1111] ); loop",
+  "0b101 x101 b11 101",
+  {"101", "101"}
+},
+
 { "task: free search still rejects numbers after letter and hyphen",
   "matchEnd find( int[100,500] ); loop",
   "A-150 x150 ATX-150 -150 150 a150b 3-150",

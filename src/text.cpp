@@ -1305,9 +1305,18 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
   if (aStrict) {
     if (curPos != nPos) {
       codePoint = getCP(aText, curPos);
-      if (isDigit(codePoint, aAttrs)) 
+      if (isDigit(codePoint, aAttrs))
         // preceeded by digit -> not start of number
         return(nPos);
+
+      // embedded hex/oct/bin: a letter before the number may be a digit itself ('e' in 'value' is no hex number),
+      // only the prefixes 0x, 0o and 0b are allowed ('1F' in '0x1F')
+      if (aAttrs[SP_ATTR_EMBEDDED] && (aAttrs[SP_ATTR_HEX] || aAttrs[SP_ATTR_OCT] || aAttrs[SP_ATTR_BIN]) && isLetter(codePoint)) {
+        char32_t prefix = aAttrs[SP_ATTR_HEX] ? 'x' : (aAttrs[SP_ATTR_OCT] ? 'o' : 'b');
+        std::size_t prefixPos = getPrevCP(aText, curPos);
+        if (((codePoint | 0x20) != prefix) || (prefixPos == nPos) || (getCP(aText, prefixPos) != '0'))
+          return(nPos);
+      }
 
       if (isLetter(codePoint) || (codePoint == cfg.decimalPoint)) {
         // decimal point, if not end of sentence -> quit
