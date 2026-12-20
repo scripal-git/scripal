@@ -1,0 +1,54 @@
+# exact paths on purpose: some tracked files have similar names (test/testout.txt, wrapper/js/conf.js)
+
+# editor
+/.vscode/
+
+# build output
+/scripal
+/build/
+/cmake-build/*
+!/cmake-build/CMakeLists.txt
+/win/x64/
+/win/.vs/
+
+# release files (published as GitHub release assets) and packaging leftovers
+/ship/[0-9]*/
+/ship/build/
+/ship/scripal-so-v*/
+/ship/*.deb
+/ship/*.rpm
+/ship/*.zip
+
+# test output in the repository root
+/conf.c
+/templates.c
+/examples.json
+/testin.txt
+/testout.txt
+/test/testNum.txt
+/test/replace.txt_
+
+# wrapper examples: build and test output
+/wrapper/c/main
+/wrapper/c/conf.c
+/wrapper/c/templates.c
+/wrapper/c/testout.txt
+/wrapper/c++/main
+/wrapper/c++/conf.cpp
+/wrapper/c++/templates.cpp
+/wrapper/c++/testout.txt
+/wrapper/cs/*/obj/
+/wrapper/cs/*/bin/
+/wrapper/cs/test.txt
+/wrapper/java/conf.java
+/wrapper/java/templates.java
+/wrapper/java/testout.txt
+/wrapper/python/__pycache__/
+/wrapper/python/conf.py
+/wrapper/python/templates.py
+/wrapper/python/testout.txt
+/wrapper/js/node_modules/
+/wrapper/js/package-lock.json
+/wrapper/js/*.tgz
+/wrapper/js/stdout
+/wrapper/js/testout.txt
