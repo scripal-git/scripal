@@ -1,6 +1,7 @@
 # Builds the Windows release files scripal.exe, scripal.dll and scripal.lib with Visual Studio 2022
 # (win/scripal.sln, Release|x64) against static Poco libraries, and runs the tests:
-# scripal.exe, the JavaScript wrapper (.github/scripts/js-check.js) and the MCP smoke tests on scripal.dll.
+# scripal.exe, the JavaScript wrapper (.github/scripts/js-check.js), the MCP smoke tests and the
+# C# wrapper (.github/scripts/cs-check) on scripal.dll.
 # Result: artifact "scripal-windows-x64" with the three files.
 #
 # start: gh workflow run windows-build.yml --ref main
@@ -111,6 +112,17 @@ jobs:
           node test\smoke.js
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Pop-Location
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 9.0.x
+
+      # C# wrapper against the scripal.dll built above
+      - name: Test C# wrapper
+        shell: pwsh
+        run: |
+          dotnet run -c Release --project .github\scripts\cs-check -- "$PWD\win\x64\Release\dll"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - uses: actions/upload-artifact@v7
         with:

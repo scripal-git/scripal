@@ -312,8 +312,10 @@ class TFScripal {
   }
   
   __del__() {
+    // id -1 afterwards: a second call must not delete another object that got the same id
     if (this.id !== -1) {
       scripalLib.deleteObj(this.id);
+      this.id = -1;
     }
     return;
   }

@@ -76,6 +76,8 @@ const std::string VERSION  = "1.0.8";
 // JavaScript wrapper: koffi instead of ffi-napi (no memory leak per call, much faster), result strings freed with deletePtr
 // MCP server: stdio messages up to the inline text limit (the SDK closed the connection above 10 MB)
 // Windows DLL: log channel per thread, a new host thread (DLL_THREAD_ATTACH runs initLibrary) no longer switches logging off
+// deleteObj checks the given object ID (it checked the newest one, so objects were not always deleted)
+// Python, Java, C# wrappers free result strings (no slowdown with many hits), no double delete; C# TFScripal is IDisposable
 // V_1.0.7
 // embedded hex/oct/bin: no letter before the number except the prefixes 0x, 0o, 0b ('e' in 'value' is no hex number)
 // CMake: *_d targets (Poco linked dynamically) excluded from the default build, no parallel overwrite

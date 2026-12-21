@@ -406,10 +406,24 @@ public class base {
         // finalize method to clean up native object
         @Override
         public void close() {
-          scripalLib.deleteObj(this.id);
+          // id -1 afterwards: a second close must not delete another object that got the same id
+          if (this.id != -1) {
+            scripalLib.deleteObj(this.id);
+            this.id = -1;
+          }
           return;
         }
         
+        // read a string returned by the library and free the library buffer
+        private static String takeStr(PointerByReference strRef) {
+            Pointer ptr = strRef.getValue();
+            if (ptr == null) return "";
+            String str = ptr.getString(0);
+            scripalLib.deletePtr(ptr);
+            strRef.setValue(Pointer.NULL);
+            return str;
+        }
+
         public void fillResults() {
             clearErr();
             PointerByReference resultC = new PointerByReference();
@@ -428,49 +442,33 @@ public class base {
             this.results.ratings.clear();
             this.results.tags.clear();
             
+            // every string returned by the library is freed with deletePtr after reading it;
+            // errors stay set until clearErr, so one check after the loop catches any failed call
             int size = getResultSize();
             for (int index = 0; index < size; index++) {
-                boolean resultBool = scripalLib.getResultSpecs(this.id, index, encodingRef, matchTypeRef, positionTypeRef);
-                if (!getErrMsg().isEmpty()) {
-                    throw new IllegalArgumentException(getErrExp());
-                }
+                scripalLib.getResultSpecs(this.id, index, encodingRef, matchTypeRef, positionTypeRef);
                 this.results.encoding = encodingRef.getValue();
                 this.results.matchType = matchTypeRef.getValue();
                 this.results.positionType = positionTypeRef.getValue();
                 
-                resultBool = scripalLib.getResultFileName(this.id, index, resultC, lenC);
-                if (!getErrMsg().isEmpty()) {
-                    throw new IllegalArgumentException(getErrExp());
-                }
-                String fileName = resultC.getValue().getString(0);
-                this.results.fileNames.add(fileName);
+                scripalLib.getResultFileName(this.id, index, resultC, lenC);
+                this.results.fileNames.add(takeStr(resultC));
                 
-                resultBool = scripalLib.getResultStr(this.id, index, resultC, lenC);
-                if (!getErrMsg().isEmpty()) {
-                    throw new IllegalArgumentException(getErrExp());
-                }
-                String textResult = resultC.getValue().getString(0);
-                this.results.text.add(textResult);
+                scripalLib.getResultStr(this.id, index, resultC, lenC);
+                this.results.text.add(takeStr(resultC));
                 
                 scripalLib.getResultPos(this.id, index, posStart, posEnd);
-                if (!getErrMsg().isEmpty()) {
-                    throw new IllegalArgumentException(getErrExp());
-                }
                 int[] posArray = { posStart.getValue(), posEnd.getValue() };
                 this.results.positions.add(posArray);
                 
                 scripalLib.getResultRating(this.id, index, rating);
-                if (!getErrMsg().isEmpty()) {
-                    throw new IllegalArgumentException(getErrExp());
-                }
                 this.results.ratings.add(rating.getValue());
                 
-                resultBool = scripalLib.getResultTag(this.id, index, resultC, lenC);
-                if (!getErrMsg().isEmpty()) {
-                    throw new IllegalArgumentException(getErrExp());
-                }
-                String tag = resultC.getValue().getString(0);
-                this.results.tags.add(tag);
+                scripalLib.getResultTag(this.id, index, resultC, lenC);
+                this.results.tags.add(takeStr(resultC));
+            }
+            if (!getErrMsg().isEmpty()) {
+                throw new IllegalArgumentException(getErrExp());
             }
             return;
         }

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Checks the C# wrapper (wrapper/cs/ScripalWrapper) against a built scripal.dll.
+       Used by .github/workflows/windows-build.yml, see Program.cs for the command line. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../wrapper/cs/ScripalWrapper/ScripalWrapper.cs" />
+  </ItemGroup>
+</Project>

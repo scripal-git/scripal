@@ -354,8 +354,11 @@ class TFScripal:
     return
      
   def __del__(self):
+    # id -1 afterwards: a second call (explicit and then by Python) must not delete
+    # another object that got the same id in the meantime
     if self.id != -1:
       scripalLib.deleteObj(self.id)
+      self.id = -1
     return
 
   def fillResults(self):
@@ -376,32 +379,35 @@ class TFScripal:
     self.results.ratings = []
     self.results.tags = []
 
+    # every string returned by the library is freed with deletePtr after reading it;
+    # errors stay set until clearErr, so one check after the loop catches any failed call
+    def takeStr():
+      text = (c_char_p(resultC.value).value).decode("utf-8")
+      scripalLib.deletePtr(c_char_p(resultC.value))
+      resultC.value = None
+      return text
+
     for index in range(0, self.getResultSize()):
-      resultBool = scripalLib.getResultSpecs(c_int(self.id), c_int(index), byref(encoding), byref(matchType), byref(positionType))
-      if getErrMsg() != "": raise ValueError(getErrExp())
+      scripalLib.getResultSpecs(c_int(self.id), c_int(index), byref(encoding), byref(matchType), byref(positionType))
       self.results.encoding = encoding.value
       self.results.matchType = matchType.value
       self.results.positionType = positionType.value
 
-      resultBool = scripalLib.getResultFileName(c_int(self.id), c_int(index), byref(resultC), byref(lenC))
-      if getErrMsg() != "": raise ValueError(getErrExp())
-      self.results.fileNames.append((c_char_p(resultC.value).value).decode("utf-8"))
+      scripalLib.getResultFileName(c_int(self.id), c_int(index), byref(resultC), byref(lenC))
+      self.results.fileNames.append(takeStr())
 
-      resultBool = scripalLib.getResultStr(c_int(self.id), c_int(index), byref(resultC), byref(lenC))
-      if getErrMsg() != "": raise ValueError(getErrExp())
-      self.results.text.append((c_char_p(resultC.value).value).decode("utf-8"))
+      scripalLib.getResultStr(c_int(self.id), c_int(index), byref(resultC), byref(lenC))
+      self.results.text.append(takeStr())
 
-      scripalLib.getResultPos(c_int(self.id), c_int(index), byref(posStart), byref(posEnd) )      
-      if getErrMsg() != "": raise ValueError(getErrExp())
+      scripalLib.getResultPos(c_int(self.id), c_int(index), byref(posStart), byref(posEnd))
       self.results.positions.append([posStart.value, posEnd.value])
-    
+
       scripalLib.getResultRating(c_int(self.id), c_int(index), byref(rating))
-      if getErrMsg() != "": raise ValueError(getErrExp())
       self.results.ratings.append(rating.value)
 
-      resultBool = scripalLib.getResultTag(c_int(self.id), c_int(index), byref(resultC), byref(lenC))
-      if getErrMsg() != "": raise ValueError(getErrExp())
-      self.results.tags.append((c_char_p(resultC.value).value).decode("utf-8"))
+      scripalLib.getResultTag(c_int(self.id), c_int(index), byref(resultC), byref(lenC))
+      self.results.tags.append(takeStr())
+    if getErrMsg() != "": raise ValueError(getErrExp())
     return
 
   def match(self, text):

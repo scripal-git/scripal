@@ -263,7 +263,7 @@ int newBlockObj(const char* aSource, int aSourceLen, double aMax) {
 // aObjID - object ID
 // ****************************************************************************
 void deleteObj(int aObjID) {
-  if (objects.find(curId) == objects.end())
+  if (objects.find(aObjID) == objects.end())
     return; 
     
   objects.erase(aObjID); 

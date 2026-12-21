@@ -29,7 +29,8 @@ using ScripalWrapper;  // Assuming the scripal library is available as a .NET as
 Scripal.baseInit(Environment.CurrentDirectory);
 Scripal.libInit("", Scripal.ENC_UTF8);
 
-ScripalWrapper.TFScripal obj = new ScripalWrapper.TFScripal("source", "match find(bow 'a'); ifMatch matchEnd find(eow); loop;");
+// using: the native object is deleted (Dispose) when obj goes out of scope
+using ScripalWrapper.TFScripal obj = new ScripalWrapper.TFScripal("source", "match find(bow 'a'); ifMatch matchEnd find(eow); loop;");
 var result = obj.match("Find the words apple, ape and award.");
 Console.WriteLine("source match result: " + result + " , no. of results: " + obj.getResultSize());
 
@@ -41,6 +42,9 @@ for (int i = 0; i < obj.results.size(); i++)
 Console.ReadKey();
 </pre>
 
+
+**TFScripal** objects hold native memory: release them with **Dispose()** or a **using** statement, on the thread that created them
+(the library keeps its objects per thread, so the garbage collector cannot release them).<br>
 
 For more information see [matching with Scripal](/docs/IntroMatching.md) and [library](/docs/LibraryBase.md) <br>
 

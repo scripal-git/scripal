@@ -424,7 +424,9 @@ namespace ScripalWrapper
         public List<string> tags = new List<string>();
     }
 
-    public class TFScripal
+    // Dispose (or a using statement) deletes the native object. Call it on the thread that created
+    // the object: the library keeps its objects per thread, so a finalizer (GC thread) cannot delete them.
+    public class TFScripal : IDisposable
     {
         public int id = -1;
         public TFResults results = new TFResults();
@@ -451,12 +453,26 @@ namespace ScripalWrapper
             return;
         }
 
-        ~TFScripal()
+        public void Dispose()
         {
+            // id -1 afterwards: a second Dispose must not delete another object that got the same id
             if (id != -1)
             {
                 Scripal.deleteObjFunc(id);
+                id = -1;
             }
+            GC.SuppressFinalize(this);
+        }
+
+        // read a string returned by the library and free the library buffer
+        private static string takeStr(ref IntPtr strC)
+        {
+            if (strC == IntPtr.Zero)
+                return "";
+            string str = Marshal.PtrToStringUTF8(strC) ?? "";
+            Scripal.deletePtrFunc(strC);
+            strC = IntPtr.Zero;
+            return str;
         }
 
         public void fillResults()
@@ -478,40 +494,33 @@ namespace ScripalWrapper
             results.ratings = new List<double>();
             results.tags = new List<string>();
 
-            for (int index = 0; index < getResultSize(); index++)
+            // every string returned by the library is freed with deletePtr after reading it;
+            // errors stay set until clearErr, so one check after the loop catches any failed call
+            int size = getResultSize();
+            for (int index = 0; index < size; index++)
             {
-                bool resultBool = Scripal.getResultSpecsFunc(id, index, ref enc, ref mType, ref pType);
-                if (Scripal.getErrMsg() != "")
-                    throw new ArgumentException(Scripal.getErrExp());
+                Scripal.getResultSpecsFunc(id, index, ref enc, ref mType, ref pType);
                 results.encoding = enc;
                 results.matchType = mType;
                 results.positionType = pType;
 
-                resultBool = Scripal.getResultFileNameFunc(id, index, ref resultC, ref lenC);
-                if (Scripal.getErrMsg() != "")
-                    throw new ArgumentException(Scripal.getErrExp());
-                results.fileNames.Add(Marshal.PtrToStringUTF8(resultC));
+                Scripal.getResultFileNameFunc(id, index, ref resultC, ref lenC);
+                results.fileNames.Add(takeStr(ref resultC));
 
-                resultBool = Scripal.getResultStrFunc(id, index, ref resultC, ref lenC);
-                if (Scripal.getErrMsg() != "")
-                    throw new ArgumentException(Scripal.getErrExp());
-                results.text.Add(Marshal.PtrToStringUTF8(resultC));
+                Scripal.getResultStrFunc(id, index, ref resultC, ref lenC);
+                results.text.Add(takeStr(ref resultC));
 
                 Scripal.getResultPosFunc(id, index, ref posStart, ref posEnd);
-                if (Scripal.getErrMsg() != "")
-                    throw new ArgumentException(Scripal.getErrExp());
                 results.positions.Add(new List<int> { posStart, posEnd });
 
                 Scripal.getResultRatingFunc(id, index, ref rating);
-                if (Scripal.getErrMsg() != "")
-                    throw new ArgumentException(Scripal.getErrExp());
                 results.ratings.Add(rating);
 
-                resultBool = Scripal.getResultTagFunc(id, index, ref resultC, ref lenC);
-                if (Scripal.getErrMsg() != "")
-                    throw new ArgumentException(Scripal.getErrExp());
-                results.tags.Add(Marshal.PtrToStringUTF8(resultC));
+                Scripal.getResultTagFunc(id, index, ref resultC, ref lenC);
+                results.tags.Add(takeStr(ref resultC));
             }
+            if (Scripal.getErrMsg() != "")
+                throw new ArgumentException(Scripal.getErrExp());
             return;
         }
 

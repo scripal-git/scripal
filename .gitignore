@@ -52,3 +52,5 @@
 /wrapper/js/*.tgz
 /wrapper/js/stdout
 /wrapper/js/testout.txt
+/.github/scripts/cs-check/bin/
+/.github/scripts/cs-check/obj/
