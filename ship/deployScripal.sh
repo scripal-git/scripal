@@ -247,6 +247,17 @@ cmp -s "$check/app/node_modules/scripal/libscripal.so" cmake-build/libscripal.so
   || die "the scripal npm package did not download the library of this release"
 
 npmPublish "$rootDir/wrapper/js" scripal "$jsVersion"
+
+# the lock file can only point to the new scripal version once it is on npm (npm ci in the Windows workflow needs it)
+(cd wrapper/mcp && npm install --package-lock-only --ignore-scripts --no-audit --no-fund >/dev/null) \
+  || die "updating wrapper/mcp/package-lock.json failed"
+if ! git diff --quiet -- wrapper/mcp/package-lock.json; then
+  confirm "commit and push wrapper/mcp/package-lock.json (scripal $jsVersion)?"
+  git add wrapper/mcp/package-lock.json
+  git commit -q -m "scripal-mcp lock file: scripal $jsVersion"
+  git push -q origin main
+fi
+
 npmPublish "$rootDir/wrapper/mcp" scripal-mcp "$mcpVersion"
 
 # ---------------------------------------------------------------- MCP Registry

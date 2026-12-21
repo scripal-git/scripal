@@ -35,7 +35,7 @@ extern thread_local bool relocateBuffer;
 // globals
 // **********************************************
 extern bool initialized; 
-extern int logChannel;
+extern thread_local int logChannel;
 extern std::ofstream fileChannel;
 extern bool isBigEndian;
 extern std::size_t totalTime;

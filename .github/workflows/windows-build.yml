@@ -1,5 +1,6 @@
 # Builds the Windows release files scripal.exe, scripal.dll and scripal.lib with Visual Studio 2022
-# (win/scripal.sln, Release|x64) against static Poco libraries, and runs the tests.
+# (win/scripal.sln, Release|x64) against static Poco libraries, and runs the tests:
+# scripal.exe, the JavaScript wrapper (.github/scripts/js-check.js) and the MCP smoke tests on scripal.dll.
 # Result: artifact "scripal-windows-x64" with the three files.
 #
 # start: gh workflow run windows-build.yml --ref main
@@ -84,6 +85,32 @@ jobs:
           Write-Output $r
           if ($r -notmatch '"ATX-103"' -or $r -match 'ATX-207') { throw "ATX check failed" }
           Write-Output "tests passed"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # JavaScript wrapper (koffi) and MCP server against the scripal.dll built above
+      - name: Test JavaScript wrapper and MCP server
+        shell: pwsh
+        run: |
+          $dll = "$PWD\win\x64\Release\dll"
+          Push-Location wrapper\js
+          npm install --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Pop-Location
+          node --expose-gc .github\scripts\js-check.js $dll
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # the MCP server with the wrapper from this checkout instead of the published npm package
+          Push-Location wrapper\mcp
+          npm ci --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm install --no-save --ignore-scripts --no-audit --no-fund ..\js
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:SCRIPAL_LIB = $dll
+          node test\smoke.js
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Pop-Location
 
       - uses: actions/upload-artifact@v7
         with:

@@ -52,7 +52,10 @@ bool isBigEndian = isBigEndianTest();
 std::mutex logMutex;
 #endif
 std::ofstream fileChannel;
-int logChannel = LOG_NULL;
+// log channel per thread like the rest of the library state: the Windows DLL runs initLibrary for every
+// new thread (DLL_THREAD_ATTACH), and with a global channel any thread the host started (e.g. Node.js
+// reading stdin) switched logging off for all threads
+thread_local int logChannel = LOG_NULL;
 
 // **********************************************
 // time measurement
