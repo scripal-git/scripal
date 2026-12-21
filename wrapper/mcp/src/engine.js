@@ -431,6 +431,7 @@ function numberPattern({ min, max, kind = "any", embedded = false }) {
 }
 
 module.exports = {
+  MAX_TEXT_BYTES,
   init,
   version,
   match,

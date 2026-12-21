@@ -10,7 +10,7 @@ Using other encodings causes some performance overhead.
 npm install scripal
 </pre>
 
-Scripal relies on **@makeomatic/ffi-napi**, which requires modules **nan** and **ref-napi** <br>
+Scripal calls the native library through **[koffi](https://koffi.dev)**, which npm installs automatically (prebuilt, no compiler needed). <br>
 Now start to write your first code.
 
 ## Additional installation of full scripal package with command line tool 
@@ -33,7 +33,7 @@ Every single thread must call **scripal.libInit(config, encoding)** to specify t
 const os = require('os');
 const fs = require('fs');
 
-// ffi-napi must be installed
+// koffi is installed with npm install scripal
 
 // init functions
 let lpath = "";

@@ -6,7 +6,7 @@
 const os = require('os');
 const fs = require('fs');
 
-// npm install ffi-napi
+// uses koffi (installed with npm install scripal)
 
 // init functions
 let lpath = "";

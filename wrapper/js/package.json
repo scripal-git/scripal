@@ -19,9 +19,8 @@
     "postinstall": "node install.js"
   },
   "dependencies": {
-    "@makeomatic/ffi-napi": "^4.2.0",
+    "koffi": "^2.16.4",
     "node-fetch": "^2.7.0",
-    "ref-napi": "^3.0.3",
     "tar": "^7.2.1"
   },
   "keywords": [

@@ -4,20 +4,93 @@
 // Scripal in JavaScript
 
 "use strict";
-const ref = require("ref-napi");
-if (process.platform === "linux") {
-  global.ffi = require("@makeomatic/ffi-napi");
-}
-if (process.platform === "win32") {
-  global.ffi = require("@makeomatic/ffi-napi");
-}
+const koffi = require("koffi");
 const path = require("path");
 const fs = require('fs');
 
-// Define basic types using ref
-const voidPtr = ref.refType(ref.types.void);
-const intPtr = ref.refType(ref.types.int);
-const doublePtr = ref.refType(ref.types.double);
+// C functions of the Scripal library
+// strings returned by the library (_Out_ void **) are owned by the library and freed with deletePtr
+const SIGNATURES = [
+  "void printText(const char *text, int len, int encoding)",
+  "void getVersion(_Out_ void **str, _Out_ int *len)",
+  "void baseInit()",
+  "void baseFinalize()",
+  "void libInit(const char *path, int len, int encoding)",
+  "void libFinalize()",
+  "void logInit(const char *channel, int len)",
+  "void getLogBuf(_Out_ void **str, _Out_ int *len)",
+  "void clearLogBuf()",
+  "void deletePtr(void *ptr)",
+  "void getErrMsg(_Out_ void **str, _Out_ int *len)",
+  "void getErrExp(_Out_ void **str, _Out_ int *len)",
+  "int getErrPos()",
+  "void clearErr()",
+  "void setEncoding(int encoding)",
+  "int newCodeObj(const char *source, int len)",
+  "int newNearestObj(const char *source, int len, double dist)",
+  "int newBlockObj(const char *source, int len, double dist)",
+  "void deleteObj(int id)",
+  "bool match(int id, const char *text, int len)",
+  "bool matchFile(int id, const char *file, int len, int encoding)",
+  "bool replace(int id, const char *text, int len, const char *repl, int replLen)",
+  "bool replaceFile(int id, const char *fileIn, int inLen, const char *fileOut, int outLen, const char *repl, int replLen, int encoding)",
+  "bool split(int id, const char *text, int len)",
+  "bool splitFile(int id, const char *fileIn, int inLen, const char *fileOut, int outLen, int encoding)",
+  "bool searchFiles(int id, const char *path, int len, const char *ext, int extLen, bool recursive)",
+  "int getResultSize(int id)",
+  "bool getResultSpecs(int id, int index, _Out_ int *encoding, _Out_ int *matchType, _Out_ int *positionType)",
+  "bool getResultStr(int id, int index, _Out_ void **str, _Out_ int *len)",
+  "bool getResultFileName(int id, int index, _Out_ void **str, _Out_ int *len)",
+  "bool getResultTag(int id, int index, _Out_ void **str, _Out_ int *len)",
+  "bool getResultPos(int id, int index, _Out_ int *posStart, _Out_ int *posEnd)",
+  "bool getResultRating(int id, int index, _Out_ double *rating)",
+  "bool getResultJSON(int id, _Out_ void **str, _Out_ int *len)",
+  "bool getResultCSV(int id, _Out_ void **str, _Out_ int *len)",
+  "bool getResultHRF(int id, _Out_ void **str, _Out_ int *len)",
+  "bool configSetLocale(const char *loc, int len)",
+  "bool configToJSON(_Out_ void **str, _Out_ int *len)",
+  "bool configToJSONVal(_Out_ void **str, _Out_ int *len, const char *names, int namesLen)",
+  "bool configFromJSON(const char *json, int len)",
+  "bool configStore(const char *file, int len)",
+  "bool configRestore(const char *file, int len)",
+  "bool templateSet(const char *name, int nameLen, const char *source, int sourceLen)",
+  "bool templateClear(const char *name, int len)",
+  "void templateReset()",
+  "bool templateGet(const char *name, int len, _Out_ void **str, _Out_ int *strLen)",
+  "bool templateStore(const char *file, int len)",
+  "bool templateRestore(const char *file, int len)",
+  "bool templatesToJSON(_Out_ void **str, _Out_ int *len)",
+  "bool templatesToJSONVal(_Out_ void **str, _Out_ int *len, const char *names, int namesLen)",
+  "bool templatesFromJSON(const char *json, int len)",
+];
+
+function loadLibrary(file) {
+  const lib = koffi.load(file);
+  const funcs = {};
+  for (const sig of SIGNATURES) {
+    const fn = lib.func(sig);
+    funcs[fn.info.name] = fn;
+  }
+  return funcs;
+}
+
+// byte length of a string passed to the library as UTF-8
+function byteLen(str) {
+  return Buffer.byteLength(str, "utf8");
+}
+
+// call a function that returns a library-owned string as its last two arguments,
+// read the string and free the library buffer
+function takeStr(fn, ...args) {
+  const strOut = [null];
+  const lenOut = [0];
+  const result = fn(...args, strOut, lenOut);
+  const ptr = strOut[0];
+  if (ptr === null) return { result, str: "" };
+  const str = lenOut[0] > 0 ? koffi.decode(ptr, "char", lenOut[0]) : "";
+  scripalLib.deletePtr(ptr);
+  return { result, str };
+}
 
 // Global variables
 let scripalLib = null;
@@ -106,59 +179,7 @@ function baseInit(libPath = "") {
           libPath = "/usr/lib64/scripal/libscripal.so";
       }  
     }
-    scripalLib = ffi.Library(libPath, {
-      "printText": ["void", ["string", "int", "int"]],
-      "getVersion": ["void", [voidPtr, voidPtr]],
-      "baseInit": ["void", []],
-      "baseFinalize": ["void", []],
-      "libInit": ["void", ["string", "int", "int"]],
-      "libFinalize": ["void", []],
-      "logInit": ["void", ["string", "int"]],
-      "getLogBuf": ["void", [voidPtr, voidPtr]],
-      "clearLogBuf": ["void", []],
-      "deletePtr": ["void", [voidPtr]],
-      "getErrMsg": ["void", [voidPtr, voidPtr]],
-      "getErrExp": ["void", [voidPtr, voidPtr]],
-      "getErrPos": ["int", []],
-      "clearErr": ["void", []],
-      "setEncoding": ["void", ["int"]],
-      "newCodeObj": ["int", ["string", "int"]],
-      "newNearestObj": ["int", ["string", "int", "double"]],
-      "newBlockObj": ["int", ["string", "int", "double"]],
-      "deleteObj": ["void", ["int"]],
-      "match": ["bool", ["int", "string", "int"]],
-      "matchFile": ["bool", ["int", "string", "int", "int"]],
-      "replace": ["bool", ["int", "string", "int", "string", "int"]],
-      "replaceFile": ["bool", ["int", "string", "int", "string", "int", "string", "int", "int"]],
-      "split": ["bool", ["int", "string", "int"]],
-      "splitFile": ["bool", ["int", "string", "int", "string", "int", "int"]],
-      "searchFiles": ["bool", ["int", "string", "int", "string", "int", "bool"]],
-      "getResultSize": ["int", ["int"]],
-      "getResultSpecs": ["bool", ["int", "int", intPtr, intPtr, intPtr]],
-      "getResultStr": ["bool", ["int", "int", voidPtr, intPtr]],
-      "getResultFileName": ["bool", ["int", "int", voidPtr, intPtr]],
-      "getResultTag": ["bool", ["int", "int", voidPtr, intPtr]],
-      "getResultPos": ["bool", ["int", "int", intPtr, intPtr]],
-      "getResultRating": ["bool", ["int", "int", doublePtr]],
-      "getResultJSON": ["bool", ["int", voidPtr, intPtr]],
-      "getResultCSV": ["bool", ["int", voidPtr, intPtr]],
-      "getResultHRF": ["bool", ["int", voidPtr, intPtr]],
-      "configSetLocale": ["bool", ["string", "int"]],
-      "configToJSON": ["bool", [voidPtr, intPtr]],
-      "configToJSONVal": ["bool", [voidPtr, intPtr, "string", "int"]],
-      "configFromJSON": ["bool", ["string", "int"]],
-      "configStore": ["bool", ["string", "int"]],
-      "configRestore": ["bool", ["string", "int"]],
-      "templateSet": ["bool", ["string", "int", "string", "int"]],
-      "templateClear": ["bool", ["string", "int"]],
-      "templateReset": ["void", []],
-      "templateGet": ["bool", ["string", "int", voidPtr, intPtr]],
-      "templateStore": ["bool", ["string", "int"]],
-      "templateRestore": ["bool", ["string", "int"]],
-      "templatesToJSON": ["bool", [voidPtr, intPtr]],
-      "templatesToJSONVal": ["bool", [voidPtr, intPtr, "string", "int"]],
-      "templatesFromJSON": ["bool", ["string", "int"]]
-    });
+    scripalLib = loadLibrary(libPath);
     config = new TFConfig();
   }
 
@@ -170,59 +191,7 @@ function baseInit(libPath = "") {
     }
     // os.add_dll_directory equivalent: modify PATH environment variable
     process.env.PATH = libPath + ";" + process.env.PATH;
-    scripalLib = ffi.Library(path.join(libPath, "scripal.dll"), {
-      "printText": ["void", ["string", "int", "int"]],
-      "getVersion": ["void", [voidPtr, voidPtr]],
-      "baseInit": ["void", []],
-      "baseFinalize": ["void", []],
-      "libInit": ["void", ["string", "int", "int"]],
-      "libFinalize": ["void", []],
-      "logInit": ["void", ["string", "int"]],
-      "getLogBuf": ["void", [voidPtr, voidPtr]],
-      "clearLogBuf": ["void", []],
-      "deletePtr": ["void", [voidPtr]],
-      "getErrMsg": ["void", [voidPtr, voidPtr]],
-      "getErrExp": ["void", [voidPtr, voidPtr]],
-      "getErrPos": ["int", []],
-      "clearErr": ["void", []],
-      "setEncoding": ["void", ["int"]],
-      "newCodeObj": ["int", ["string", "int"]],
-      "newNearestObj": ["int", ["string", "int", "double"]],
-      "newBlockObj": ["int", ["string", "int", "double"]],
-      "deleteObj": ["void", ["int"]],
-      "match": ["bool", ["int", "string", "int"]],
-      "matchFile": ["bool", ["int", "string", "int", "int"]],
-      "replace": ["bool", ["int", "string", "int", "string", "int"]],
-      "replaceFile": ["bool", ["int", "string", "int", "string", "int", "string", "int", "int"]],
-      "split": ["bool", ["int", "string", "int"]],
-      "splitFile": ["bool", ["int", "string", "int", "string", "int", "int"]],
-      "searchFiles": ["bool", ["int", "string", "int", "string", "int", "bool"]],
-      "getResultSize": ["int", ["int"]],
-      "getResultSpecs": ["bool", ["int", "int", intPtr, intPtr, intPtr]],
-      "getResultStr": ["bool", ["int", "int", voidPtr, intPtr]],
-      "getResultFileName": ["bool", ["int", "int", voidPtr, intPtr]],
-      "getResultTag": ["bool", ["int", "int", voidPtr, intPtr]],
-      "getResultPos": ["bool", ["int", "int", intPtr, intPtr]],
-      "getResultRating": ["bool", ["int", "int", doublePtr]],
-      "getResultJSON": ["bool", ["int", voidPtr, intPtr]],
-      "getResultCSV": ["bool", ["int", voidPtr, intPtr]],
-      "getResultHRF": ["bool", ["int", voidPtr, intPtr]],
-      "configSetLocale": ["bool", ["string", "int"]],
-      "configToJSON": ["bool", [voidPtr, intPtr]],
-      "configToJSONVal": ["bool", [voidPtr, intPtr, "string", "int"]],
-      "configFromJSON": ["bool", ["string", "int"]],
-      "configStore": ["bool", ["string", "int"]],
-      "configRestore": ["bool", ["string", "int"]],
-      "templateSet": ["bool", ["string", "int", "string", "int"]],
-      "templateClear": ["bool", ["string", "int"]],
-      "templateReset": ["void", []],
-      "templateGet": ["bool", ["string", "int", voidPtr, intPtr]],
-      "templateStore": ["bool", ["string", "int"]],
-      "templateRestore": ["bool", ["string", "int"]],
-      "templatesToJSON": ["bool", [voidPtr, intPtr]],
-      "templatesToJSONVal": ["bool", [voidPtr, intPtr, "string", "int"]],
-      "templatesFromJSON": ["bool", ["string", "int"]]
-    });
+    scripalLib = loadLibrary(path.join(libPath, "scripal.dll"));
   }
 
   scripalLib.baseInit();
@@ -231,13 +200,7 @@ function baseInit(libPath = "") {
 }
 
 function getVersion() {
-  let verC = ref.alloc(voidPtr);
-  let lenC = ref.alloc(ref.types.int, 0);
-  scripalLib.getVersion(verC, lenC);
-  let verPtr = verC.deref();
-  let version = ref.readCString(verPtr, 0);
-  scripalLib.deletePtr(verPtr);
-  return version;
+  return takeStr(scripalLib.getVersion).str;
 }
 
 function baseFinalize() {
@@ -277,13 +240,7 @@ function logInit(logChannel) {
 }
 
 function getLogBuf() {
-  let bufC = ref.alloc(voidPtr);
-  let lenC = ref.alloc(ref.types.int, 0);
-  scripalLib.getLogBuf(bufC, lenC);
-  let bufPtr = bufC.deref();
-  let logMsg = ref.readCString(bufPtr, 0);
-  scripalLib.deletePtr(bufPtr);
-  return logMsg;
+  return takeStr(scripalLib.getLogBuf).str;
 }
 
 function clearLogBuf() {
@@ -292,24 +249,11 @@ function clearLogBuf() {
 }
 
 function getErrMsg() {
-  let errC = ref.alloc(voidPtr);
-  let lenC = ref.alloc(ref.types.int, 0);
-  scripalLib.getErrMsg(errC, lenC);
-  // print("getErrMsg: ", hex(c_void_p(errC.value).value))
-  let errPtr = errC.deref();
-  let errMsg = ref.readCString(errPtr, 0);
-  scripalLib.deletePtr(errPtr);
-  return errMsg;
+  return takeStr(scripalLib.getErrMsg).str;
 }
 
 function getErrExp() {
-  let errC = ref.alloc(voidPtr);
-  let lenC = ref.alloc(ref.types.int, 0);
-  scripalLib.getErrExp(errC, lenC);
-  let errPtr = errC.deref();
-  let errMsg = ref.readCString(errPtr, 0);
-  scripalLib.deletePtr(errPtr);
-  return errMsg;
+  return takeStr(scripalLib.getErrExp).str;
 }
 
 function getErrPos() {
@@ -330,7 +274,7 @@ function setEncoding(encoding) {
 
 function testError() {
   // Attempt to delete an invalid pointer
-  scripalLib.deletePtr(ref.alloc(ref.types.int, 1));
+  scripalLib.deletePtr(Buffer.alloc(4));
   return;
 }
 
@@ -376,52 +320,36 @@ class TFScripal {
   
   fillResults() {
     clearErr();
-    let resultC = ref.alloc(voidPtr);
-    let lenC = ref.alloc(ref.types.int, 0);
-    let posStart = ref.alloc(ref.types.int, 0);
-    let posEnd = ref.alloc(ref.types.int, 0);
-    let encodingVal = ref.alloc(ref.types.int, 0);
-    let matchTypeVal = ref.alloc(ref.types.int, 0);
-    let positionTypeVal = ref.alloc(ref.types.int, 0);
-    let rating = ref.alloc(ref.types.double, 0);
-  
+    const encoding = [0], matchType = [0], positionType = [0];
+    const posStart = [0], posEnd = [0], rating = [0];
+
     this.results.id = this.id;
     this.results.fileNames = [];
     this.results.text = [];
     this.results.positions = [];
     this.results.ratings = [];
     this.results.tags = [];
-  
-    for (let index = 0; index < this.getResultSize(); index++) {
-      let resultBool = scripalLib.getResultSpecs(this.id, index, encodingVal, matchTypeVal, positionTypeVal);
-      if (getErrMsg() !== "") throw new Error(getErrExp());
-      this.results.encoding = encodingVal.deref();
-      this.results.matchType = matchTypeVal.deref();
-      this.results.positionType = positionTypeVal.deref();
-  
-      resultBool = scripalLib.getResultFileName(this.id, index, resultC, lenC);
-      if (getErrMsg() !== "") throw new Error(getErrExp());
-      let fileName = ref.readCString(resultC.deref(), 0);
-      this.results.fileNames.push(fileName);
-  
-      resultBool = scripalLib.getResultStr(this.id, index, resultC, lenC);
-      if (getErrMsg() !== "") throw new Error(getErrExp());
-      let textStr = ref.readCString(resultC.deref(), 0);
-      this.results.text.push(textStr);
-  
+
+    // errors stay set until clearErr, so one check after the loop catches any failed call
+    const size = this.getResultSize();
+    for (let index = 0; index < size; index++) {
+      scripalLib.getResultSpecs(this.id, index, encoding, matchType, positionType);
+      this.results.encoding = encoding[0];
+      this.results.matchType = matchType[0];
+      this.results.positionType = positionType[0];
+
+      this.results.fileNames.push(takeStr(scripalLib.getResultFileName, this.id, index).str);
+      this.results.text.push(takeStr(scripalLib.getResultStr, this.id, index).str);
+
       scripalLib.getResultPos(this.id, index, posStart, posEnd);
-      if (getErrMsg() !== "") throw new Error(getErrExp());
-      this.results.positions.push([posStart.deref(), posEnd.deref()]);
-  
+      this.results.positions.push([posStart[0], posEnd[0]]);
+
       scripalLib.getResultRating(this.id, index, rating);
-      if (getErrMsg() !== "") throw new Error(getErrExp());
-      this.results.ratings.push(rating.deref());
-  
-      resultBool = scripalLib.getResultTag(this.id, index, resultC, lenC);
-      if (getErrMsg() !== "") throw new Error(getErrExp());
-      let tagStr = ref.readCString(resultC.deref(), 0);
-      this.results.tags.push(tagStr);
+      this.results.ratings.push(rating[0]);
+
+      this.results.tags.push(takeStr(scripalLib.getResultTag, this.id, index).str);
     }
+    if (getErrMsg() !== "") throw new Error(getErrExp());
     return;
   }
   
@@ -500,34 +428,22 @@ class TFScripal {
   
   getResultJSON() {
     clearErr();
-    let resultC = ref.alloc(voidPtr);
-    let lenC = ref.alloc(ref.types.int, 0);
-    scripalLib.getResultJSON(this.id, resultC, lenC);
+    const jsonStr = takeStr(scripalLib.getResultJSON, this.id).str;
     if (getErrMsg() !== "") throw new Error(getErrExp());
-    let jsonStr = ref.readCString(resultC.deref(), 0);
-    scripalLib.deletePtr(resultC.deref());
     return jsonStr;
   }
   
   getResultCSV() {
     clearErr();
-    let resultC = ref.alloc(voidPtr);
-    let lenC = ref.alloc(ref.types.int, 0);
-    scripalLib.getResultCSV(this.id, resultC, lenC);
+    const csvStr = takeStr(scripalLib.getResultCSV, this.id).str;
     if (getErrMsg() !== "") throw new Error(getErrExp());
-    let csvStr = ref.readCString(resultC.deref(), 0);
-    scripalLib.deletePtr(resultC.deref());
     return csvStr;
   }
   
   getResultHRF() {
     clearErr();
-    let resultC = ref.alloc(voidPtr);
-    let lenC = ref.alloc(ref.types.int, 0);
-    scripalLib.getResultHRF(this.id, resultC, lenC);
+    const hrfStr = takeStr(scripalLib.getResultHRF, this.id).str;
     if (getErrMsg() !== "") throw new Error(getErrExp());
-    let hrfStr = ref.readCString(resultC.deref(), 0);
-    scripalLib.deletePtr(resultC.deref());
     return hrfStr;
   }
 }
@@ -547,24 +463,19 @@ class TFConfig {
   
   toJSON() {
     clearErr();
-    let resultC = ref.alloc(voidPtr);
-    let lenC = ref.alloc(ref.types.int, 0);
-    scripalLib.configToJSON(resultC, lenC);
+    const jsonStr = takeStr(scripalLib.configToJSON).str;
     if (getErrMsg() !== "") throw new Error(getErrExp());
-    let jsonStr = ref.readCString(resultC.deref(), 0);
-    scripalLib.deletePtr(resultC.deref());
     return jsonStr;
   }
   
   toJSONVal(names) {
     clearErr();
-    let resultC = ref.alloc(voidPtr);
-    let lenC = ref.alloc(ref.types.int, 0);
-    let namesC = Buffer.from(names, "utf8");
-    scripalLib.configToJSONVal(resultC, lenC, namesC.toString(), namesC.length);
+    // the library expects the output pointers first
+    const strOut = [null], lenOut = [0];
+    scripalLib.configToJSONVal(strOut, lenOut, names, byteLen(names));
+    const jsonStr = strOut[0] === null ? "" : koffi.decode(strOut[0], "char", lenOut[0]);
+    if (strOut[0] !== null) scripalLib.deletePtr(strOut[0]);
     if (getErrMsg() !== "") throw new Error(getErrExp());
-    let jsonStr = ref.readCString(resultC.deref(), 0);
-    scripalLib.deletePtr(resultC.deref());
     return jsonStr;
   }
   
@@ -618,45 +529,33 @@ class TFTemplate {
   
   get(name) {
     clearErr();
-    let resultC = ref.alloc(voidPtr);
-    let lenC = ref.alloc(ref.types.int, 0);
-    let nameC = Buffer.from(name, "utf8");
-    let resultBool = scripalLib.templateGet(nameC.toString(), nameC.length, resultC, lenC);
+    const resultStr = takeStr(scripalLib.templateGet, name, byteLen(name)).str;
     if (getErrMsg() !== "") throw new Error(getErrExp());
-    let resultStr = ref.readCString(resultC.deref(), 0);
-    scripalLib.deletePtr(resultC.deref());
     return resultStr;
   }
 
   toJSON() {
     clearErr();
-    let resultC = Buffer.alloc(ref.sizeof.pointer);
-    let lenC = Buffer.alloc(ref.sizeof.int);
-    let resultBool = Boolean(scripalLib.templatesToJSON(resultC, lenC));
+    const resultStr = takeStr(scripalLib.templatesToJSON).str;
     if (getErrMsg() !== "") throw new Error(getErrExp());
-    let resultPtr = ref.readPointer(resultC, 0);
-    let resultStr = ref.readCString(resultPtr, 0);
-    scripalLib.deletePtr(resultPtr);
     return resultStr;
   }
   
   toJSONVal(names) {
     clearErr();
-    let resultC = Buffer.alloc(ref.sizeof.pointer);
-    let lenC = Buffer.alloc(ref.sizeof.int);
-    let namesC = Buffer.from(names, 'utf8');
-    let resultBool = Boolean(scripalLib.templatesToJSONVal(resultC, lenC, namesC.toString(), names.length));
+    // the library expects the output pointers first
+    const strOut = [null], lenOut = [0];
+    scripalLib.templatesToJSONVal(strOut, lenOut, names, byteLen(names));
+    const resultStr = strOut[0] === null ? "" : koffi.decode(strOut[0], "char", lenOut[0]);
+    if (strOut[0] !== null) scripalLib.deletePtr(strOut[0]);
     if (getErrMsg() !== "") throw new Error(getErrExp());
-    let resultPtr = ref.readPointer(resultC, 0);
-    let resultStr = ref.readCString(resultPtr, 0);
-    scripalLib.deletePtr(resultPtr);
     return resultStr;
   }
   
   fromJSON(textJSON) {
     clearErr();
     let textJSONC = Buffer.from(textJSON, 'utf8');
-    let result = Boolean(scripalLib.templatesFromJSON(textJSONC.toString(), textJSON.lenght));
+    let result = Boolean(scripalLib.templatesFromJSON(textJSONC.toString(), textJSONC.length));
     if (getErrMsg() !== "") throw new Error(getErrExp());
     return result;
   }

@@ -179,31 +179,15 @@ async function extractLib(archivePath, targetLibName) {
   try { fs.unlinkSync(archivePath); } catch {}
 }
 
-// ─── Helper: ensure @makeomatic/ffi-napi is available ────────────────────────
-function ensureFfiNapi() {
-  try {
-    require.resolve('@makeomatic/ffi-napi');
-    console.log('  ✔  @makeomatic/ffi-napi is already installed.');
-  } catch {
-    console.log('  ℹ  @makeomatic/ffi-napi not found – installing now …');
-    execSync('npm install @makeomatic/ffi-napi ref-napi --save', { stdio: 'inherit', cwd: INSTALL_DIR });
-    console.log('  ✔  @makeomatic/ffi-napi installed.');
-  }
-}
-
 // ─── Main ─────────────────────────────────────────────────────────────────────
 async function main() {
   console.log('\n╔══════════════════════════════════════╗');
   console.log('║        scripal postinstall setup     ║');
   console.log('╚══════════════════════════════════════╝\n');
 
-  // 1. Check ffi-napi
-  console.log('① Checking @makeomatic/ffi-napi …');
-  ensureFfiNapi();
-
-  // 2. Detect OS
+  // 1. Detect OS (the FFI module koffi is a regular dependency, nothing to install here)
   const platform = os.platform();
-  console.log(`\n② Detected platform: ${platform} (${os.arch()})`);
+  console.log(`① Detected platform: ${platform} (${os.arch()})`);
 
   const config = PLATFORM_CONFIG[platform];
   if (!config) {
@@ -215,7 +199,7 @@ async function main() {
   // 3. Skip if already installed
   const libDest = path.join(INSTALL_DIR, config.lib);
   if (fs.existsSync(libDest)) {
-    console.log(`\n③ ${config.lib} already present – skipping download.`);
+    console.log(`\n② ${config.lib} already present – skipping download.`);
     return;
   }
 
@@ -224,14 +208,14 @@ async function main() {
   // Remove stale partial download if present
   if (fs.existsSync(archivePath)) fs.unlinkSync(archivePath);
 
-  console.log(`\n③ Downloading ${config.lib} from GitHub …`);
+  console.log(`\n② Downloading ${config.lib} from GitHub …`);
   console.log(`   ${config.url}`);
   await download(config.url, archivePath);
   const sizeMB = (fs.statSync(archivePath).size / 1024 / 1024).toFixed(2);
   console.log(`  ✔  Download complete (${sizeMB} MB)`);
 
   // 5. Extract
-  console.log(`\n④ Extracting ${config.archive} …`);
+  console.log(`\n③ Extracting ${config.archive} …`);
   await extractLib(archivePath, config.lib);
 
   console.log('\n✅ scripal setup complete!\n');

@@ -281,7 +281,12 @@ async function main() {
     process.exit(1);
   }
   const server = createServer();
-  await server.connect(new StdioServerTransport());
+  // the SDK closes the connection on any message above its default limit of 10 MB;
+  // allow inline text up to engine.MAX_TEXT_BYTES, plus room for JSON escaping
+  const transport = new StdioServerTransport(process.stdin, process.stdout,
+                                             { maxBufferSize: 2 * engine.MAX_TEXT_BYTES + 1024 * 1024 });
+  transport.onerror = (e) => process.stderr.write(`scripal-mcp: ${e && e.message ? e.message : e}\n`);
+  await server.connect(transport);
   process.stderr.write(`scripal-mcp ${pkg.version} ready (Scripal ${engine.version()})\n`);
 }
 

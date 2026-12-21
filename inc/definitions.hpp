@@ -71,7 +71,10 @@
 namespace Scripal {
   
 // library version
-const std::string VERSION  = "1.0.7";
+const std::string VERSION  = "1.0.8";
+// V_1.0.8
+// JavaScript wrapper: koffi instead of ffi-napi (no memory leak per call, much faster), result strings freed with deletePtr
+// MCP server: stdio messages up to the inline text limit (the SDK closed the connection above 10 MB)
 // V_1.0.7
 // embedded hex/oct/bin: no letter before the number except the prefixes 0x, 0o, 0b ('e' in 'value' is no hex number)
 // CMake: *_d targets (Poco linked dynamically) excluded from the default build, no parallel overwrite
