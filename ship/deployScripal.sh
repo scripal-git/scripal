@@ -6,8 +6,9 @@
 ##
 ## before: 1. set VERSION in inc/definitions.hpp (e.g. 1.0.7), commit and push it to main
 ##         2. Windows files in ship/<version>/: scripal.exe  scripal.dll  scripal.lib
-##            if they are missing, the script builds them with GitHub Actions
-##            (.github/workflows/windows-build.yml) and downloads them
+##            if they are missing, the script downloads them from a successful Windows build of this
+##            or an earlier commit on main with the same src/, inc/ and win/, or builds them with
+##            GitHub Actions (.github/workflows/windows-build.yml)
 ##
 ## the script then
 ##   - builds the Linux binaries and packages (ship.sh) and runs the tests
@@ -69,12 +70,28 @@ fi
 
 # ---------------------------------------------------------------- Windows files
 winMissing=false
+runId=""
 for f in scripal.exe scripal.dll scripal.lib; do [ -f "$outDir/$f" ] || winMissing=true; done
 if $winMissing; then
   command -v gh >/dev/null && gh auth status >/dev/null 2>&1 || die "Windows files missing in $outDir, and GitHub CLI is not available to build them"
+  head=$(git rev-parse HEAD)
+  # reuse a successful Windows build of this commit or of an earlier commit on main, if nothing the
+  # Windows files are built from (src, inc, win) has changed since; GitHub keeps the artifact for 90 days
+  while read -r id sha; do
+    git merge-base --is-ancestor "$sha" "$head" 2>/dev/null || continue
+    git diff --quiet "$sha" "$head" -- src inc win || continue
+    runId=$id; runSha=$sha; break
+  done < <(gh run list -R "$repo" --workflow windows-build.yml --limit 50 --json databaseId,headSha,conclusion \
+             --jq '.[] | select(.conclusion == "success") | "\(.databaseId) \(.headSha)"')
+  if [ -n "$runId" ]; then
+    info "using the Windows files of build $runId (commit ${runSha:0:7}, src/inc/win unchanged since) https://github.com/$repo/actions/runs/$runId"
+    mkdir -p "$outDir"
+    gh run download "$runId" -R "$repo" -n scripal-windows-x64 -D "$outDir" || { echo "download failed, building them again"; runId=""; }
+  fi
+fi
+if $winMissing && [ -z "$runId" ]; then
   [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || die "Windows build needs the current commit on GitHub: push main first"
   confirm "Windows files missing in $outDir: build them with GitHub Actions (takes about 5 to 15 minutes)?"
-  head=$(git rev-parse HEAD)
   gh workflow run windows-build.yml -R "$repo" --ref main
   runId=""
   for _ in $(seq 24); do      # wait up to 2 minutes for the run to appear
