@@ -1,6 +1,6 @@
 {
   "name": "scripal-mcp",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "mcpName": "io.github.scripal-git/scripal",
   "description": "Exact number-range, pattern and fuzzy text matching for AI agents. A readable regex alternative.",
   "main": "src/index.js",
@@ -51,7 +51,7 @@
   "author": "O. Flick, M. Kuziemsky",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
-    "scripal": "^1.0.11",
+    "scripal": "^1.0.12",
     "zod": "^4.6.7"
   }
 }

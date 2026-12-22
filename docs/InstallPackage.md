@@ -3,22 +3,22 @@
 ## packages
 
 ### Ubuntu (AMD64, lastest versions)
-install deb package:  [https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.7/scripal.ubuntu_1.0.7_amd64.deb](https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.7/scripal.ubuntu_1.0.7_amd64.deb) <br>
+install deb package:  [https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.8/scripal.ubuntu_1.0.8_amd64.deb](https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.8/scripal.ubuntu_1.0.8_amd64.deb) <br>
 headers will be under **/usr/include/scripal**, binary in **/usr/bin**, libs and others in **/usr/lib/scripal**<br>
 the config file is created in **~/.config/scripal** on first startup of program or library 
 
 ### Debian (AMD64, lastest versions)
-install deb package:  [https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.7/scripal.debian_1.0.7_amd64.deb](https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.7/scripal.debian_1.0.7_amd64.deb) <br>
+install deb package:  [https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.8/scripal.debian_1.0.8_amd64.deb](https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.8/scripal.debian_1.0.8_amd64.deb) <br>
 headers will be under **/usr/include/scripal**, binary in **/usr/bin**, libs and others in **/usr/lib/scripal**<br>
 the config file is created in **~/.config/scripal** on first startup of program or library 
 
 ### Fedora (AMD64, lastest versions)
-install rpm package:  [https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.7/scripal.fedora.1.0.7.x86_64.rpm](https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.7/scripal.fedora.1.0.7.x86_64.rpm) <br>
+install rpm package:  [https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.8/scripal.fedora.1.0.8.x86_64.rpm](https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.8/scripal.fedora.1.0.8.x86_64.rpm) <br>
 headers will be under **/usr/include/scripal**, binary in **/usr/bin**, libs and others in **/usr/lib64/scripal**<br>
 the config file is created in **~/.config/scripal** on first startup of program or library 
 
 ### MS Windows 10 + 11, 64 bit
-download zip: [https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.7/scripalWin.zip](https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.7/scripalWin.zip) <br>
+download zip: [https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.8/scripalWin.zip](https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.8/scripalWin.zip) <br>
 install in preferred location<br>
 zip file has the structure<br>
 * inc/ .. header files<br>
@@ -36,20 +36,20 @@ To build Scripal on Linux systems, you may call [https://github.com/scripal-git/
 You may download the Scripal modules for programming languages here:
 
 ### C language
-[https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.7/scripalC.zip](https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.7/scripalC.zip)
+[https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.8/scripalC.zip](https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.8/scripalC.zip)
 
 ### C++ language
-[https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.7/scripalC++.zip](https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.7/scripalC++.zip)
+[https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.8/scripalC++.zip](https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.8/scripalC++.zip)
 
 ### C# language (Windows only)
-[https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.7/scripalCS.zip](https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.7/scripalCS.zip)
+[https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.8/scripalCS.zip](https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.8/scripalCS.zip)
 
 ### Python3 language
-[https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.7/scripalPython.zip](https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.7/scripalPython.zip)
+[https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.8/scripalPython.zip](https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.8/scripalPython.zip)
 
 ### JavaScript (Node.js) language
-[https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.7/scripalJS.zip](https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.7/scripalJS.zip)
+[https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.8/scripalJS.zip](https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.8/scripalJS.zip)
 
 ### Java language
-[https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.7/scripalJava.zip](https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.7/scripalJava.zip)
+[https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.8/scripalJava.zip](https://github.com/scripal-git/scripal/releases/download/Scripal-1.0.8/scripalJava.zip)
 
