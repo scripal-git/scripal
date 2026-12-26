@@ -70,7 +70,7 @@ sudo ldconfig
 ## Scripal
 
 <pre>
-git clone -b main https://github.com/scripal/scripal.git
+git clone -b main https://github.com/scripal-git/scripal.git
 </pre>
 
 switch into scripal build directory cmake-build 
@@ -117,3 +117,25 @@ headers : **/usr/include/scripal**<br>
 binary  : **./scripal**<br>
 shared library : **/usr/lib/scripal** or  **/usr/lib64/scripal**<br>
 static library : **/usr/local/lib/** or  **/usr/local/lib64**<br>
+
+## VS Code
+
+The repository contains no VS Code settings. CMakeLists.txt is in cmake-build, not in the top folder, so the CMake Tools extension needs to be told where it is. Add to **.vscode/settings.json** in the scripal folder:
+
+<pre>
+{
+  "cmake.sourceDirectory": "${workspaceFolder}/cmake-build",
+  "cmake.buildDirectory": "${workspaceFolder}/cmake-build"
+}
+</pre>
+
+Then select the variant **Release** (status bar, or "CMake: Select Variant"). The extension then builds in cmake-build like the commands above; with the variant Debug it would change the same build to a debug build.
+
+To debug with gdb without touching the release build, build a debug version in a separate folder. The binary is written to **cmake-build/scripal** (one level above the build folder), the release binary **./scripal** stays as it is:
+
+<pre>
+cmake -S cmake-build -B cmake-build/debug -D CMAKE_BUILD_TYPE=Debug
+cmake --build cmake-build/debug --target scripal
+</pre>
+
+In **.vscode/launch.json** use **${workspaceFolder}/cmake-build/scripal** as "program".
