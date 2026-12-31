@@ -1330,13 +1330,14 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
             return(nPos);
       }    
       if (!aNoSign && ((codePoint == cfg.posSign) || (codePoint == cfg.negSign))) {
+        // a sign belongs to the number ('-5' is -5, not 5) unless a digit is before it ('3-5'),
+        // also at the start of the text; embedded numbers may ignore the sign (aNoSign)
         curPos = getPrevCP(aText, curPos);
-        if (curPos != nPos) {
-          codePoint = getCP(aText, curPos);
-          if (!isDigit(codePoint, aAttrs))
-            // number before decimal point, no end of sentence-> no number
-           return(nPos);
-        };  
+        if (curPos == nPos)
+          return(nPos);
+        codePoint = getCP(aText, curPos);
+        if (!isDigit(codePoint, aAttrs))
+          return(nPos);
       }
     } 
   };

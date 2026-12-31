@@ -1034,6 +1034,19 @@ void unitTestFixes() {
     delete obj;
   }
 
+  // a sign belongs to the number, also at the start of the text: '-5' is not found by [0,10] (only embedded may skip it)
+  for (auto &test : std::vector<std::array<std::string, 3>>{
+         {"matchEnd find( [0,10] ); loop", "-5", ""}, {"matchEnd find( [0,10] ); loop", "-5.5 x", ""},
+         {"matchEnd find( int[0,10] ); loop", "-5", ""}, {"matchEnd find( [-10,10] ); loop", "-5", "-5"},
+         {"matchEnd find( embedded[0,10] ); loop", "-5", "5"}, {"matchEnd find( [0,10] ); loop", "3-5", "3|5"}}) {
+    clearError();
+    obj = new TFScripal(test[0]);
+    obj->match(test[1]);
+    std::string got = joinResults(obj);
+    checkFix("sign before number: " + test[0] + " on '" + test[1] + "'", got == test[2], got);
+    delete obj;
+  }
+
   // '@' as the start of a number range has no lower limit, in counts it is 0
   for (auto &test : std::vector<std::pair<std::string, std::string>>{
          {"matchEnd find( [@,10] ); loop", "-5|3|-1000|0.5"}, {"matchEnd find( int[@,-1] ); loop", "-5|-1000"},
