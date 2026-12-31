@@ -71,7 +71,13 @@
 namespace Scripal {
   
 // library version
-const std::string VERSION  = "1.0.8";
+const std::string VERSION  = "1.0.9";
+// V_1.0.9
+// splitFile with the same in- and output file returns false (it emptied the file)
+// an attribute without operand ('find( int )') or a number attribute on another operand is a compile error
+// BOM detection for UTF-16 and UTF-32 files; UTF-32BE written big-endian; truncated UTF-32 read without overrun
+// replace/split and replaceFile/splitFile correct for texts and files in other encodings (positions were UTF-8 or NaN)
+// MCP server: UTF-16/32 files with texts and line numbers, UTF-8 BOM no longer shifts columns, find_numbers bounds like 1e-7
 // V_1.0.8
 // JavaScript wrapper: koffi instead of ffi-napi (no memory leak per call, much faster), result strings freed with deletePtr
 // MCP server: stdio messages up to the inline text limit (the SDK closed the connection above 10 MB)
