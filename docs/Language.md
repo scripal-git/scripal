@@ -126,7 +126,8 @@ if there are fewer matches -> reset, else the whole block counts as a match
    |attribute| #name#  
 
 value or number ranges are written as [x, y], where @ = infinity as the end, example: [0, @]<br>
-@ as the start of a number range means no lower limit (negative infinity): [@,10] finds every number up to 10, also negative ones, int[@,-1] every negative integer; in counts like repeat[@,3] or findAt[@,5], @ as the start means 0
+@ as the start of a number range means no lower limit (negative infinity): [@,10] finds every number up to 10, also negative ones, int[@,-1] every negative integer; in counts like repeat[@,3] or findAt[@,5], @ as the start means 0<br>
+a sign belongs to the number: [0,10] does not find 5 in '-5' (only embedded numbers may ignore the sign), but a minus directly after a digit is a dash between two numbers: [0,10] finds 3 and 5 in '3-5'
  
 many operands push the position pointer further
 
