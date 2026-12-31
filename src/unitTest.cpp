@@ -941,7 +941,7 @@ void unitTestFixes() {
     std::ifstream in(out, std::ios_base::binary);
     std::string written((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     std::string expected = bc.bom + utf8ToEnc(replaced, bc.enc);
-    checkFix("replaceFile " + bc.name, written == expected, encToUtf8(written.substr(std::min(written.size(), bc.bom.size())), bc.enc));
+    checkFix("replaceFile " + bc.name, written == expected, encToUtf8(written.substr((std::min)(written.size(), bc.bom.size())), bc.enc));
     delete obj;
   }
   clearError();
