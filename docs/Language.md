@@ -127,7 +127,8 @@ if there are fewer matches -> reset, else the whole block counts as a match
 
 value or number ranges are written as [x, y], where @ = infinity as the end, example: [0, @]<br>
 @ as the start of a number range means no lower limit (negative infinity): [@,10] finds every number up to 10, also negative ones, int[@,-1] every negative integer; in counts like repeat[@,3] or findAt[@,5], @ as the start means 0<br>
-a sign belongs to the number: [0,10] does not find 5 in '-5' (only embedded numbers may ignore the sign), but a minus directly after a digit is a dash between two numbers: [0,10] finds 3 and 5 in '3-5'
+a sign belongs to the number: [0,10] does not find 5 in '-5' (only embedded numbers may ignore the sign), but a minus directly after a digit is a dash between two numbers: [0,10] finds 3 and 5 in '3-5'<br>
+thousands separators are only accepted in groups of three digits: '1,5' is 1 and 5, '1,234' is 1234 (see thousandsSep in the configuration)
  
 many operands push the position pointer further
 
@@ -434,7 +435,8 @@ config values:
 
 - decimalPoint                           : character, decimal point of the current language (default: '.')
 
-- thousandsSep                           : character, thousands separator of the current language (default: ',')
+- thousandsSep                           : character, thousands separator of the current language (default: ',')<br>
+  grouping is strict: 1 to 3 digits before the first separator, then groups of exactly 3 digits, none after the decimal point; otherwise the number ends before the separator: '1,234,567' and '1,500' are single numbers, '1,5' is 1 and 5, '150,5' is 150 and 5. The groups of a number are not numbers of their own ([0,1000] finds nothing in '1,234,567'), except for embedded numbers
 
 - posSign                                : character, + sign of the current language (default: '+')
 

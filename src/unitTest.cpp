@@ -1047,6 +1047,22 @@ void unitTestFixes() {
     delete obj;
   }
 
+  // strict thousands grouping: groups of exactly three digits, otherwise the number ends before the separator
+  for (auto &test : std::vector<std::array<std::string, 3>>{
+         {"matchEnd find( [@,@] ); loop", "1,5 1,50 150,5", "1|5|1|50|150|5"},
+         {"matchEnd find( [@,@] ); loop", "1,500 1,234,567 -1,234.5", "1,500|1,234,567|-1,234.5"},
+         {"matchEnd find( [@,@] ); loop", "1,2,3 1234,567", "1|2|3|1234|567"},
+         {"matchEnd find( [0,100000] ); loop", "1,234,567", ""},
+         {"matchEnd find( embedded[0,1000] ); loop", "1,234,567", "1|234|567"},
+         {"% = { \"decimalPoint\": \",\", \"thousandsSep\": \".\" }\nmatchEnd find( [@,@] ); loop", "1.234,5 12.345.678 1.5", "1.234,5|12.345.678|1|5"}}) {
+    clearError();
+    obj = new TFScripal(test[0]);
+    obj->match(test[1]);
+    std::string got = joinResults(obj);
+    checkFix("thousands grouping on '" + test[1] + "'", got == test[2], got);
+    delete obj;
+  }
+
   // '@' as the start of a number range has no lower limit, in counts it is 0
   for (auto &test : std::vector<std::pair<std::string, std::string>>{
          {"matchEnd find( [@,10] ); loop", "-5|3|-1000|0.5"}, {"matchEnd find( int[@,-1] ); loop", "-5|-1000"},

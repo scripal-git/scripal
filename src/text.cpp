@@ -1275,6 +1275,43 @@ std::size_t findWord(TFAccess &aText, std::size_t aIndex) {
 }
 
 // ***************************************************************************
+// strict thousands grouping: do exactly 3 digits follow at aIndex (then no further digit)?
+// aText    - text media 
+// aIndex   - byte index of the first digit of the group
+// aAttrs   - attributes (digits of the number type)
+// ***************************************************************************
+static bool isThousandsGroup(TFAccess &aText, std::size_t aIndex, bool aAttrs[_SP_ATTR_END]) {
+  std::size_t pos = aIndex;
+  for (int i = 0; i < 3; ++i) {
+    if ((pos == nPos) || (pos >= aText.size()) || !isDigit(getCP(aText, pos), aAttrs))
+      return(false);
+    pos = getNextCP(aText, pos);
+  }
+  return((pos == nPos) || (pos >= aText.size()) || !isDigit(getCP(aText, pos), aAttrs));
+}
+
+// ***************************************************************************
+// strict thousands grouping: is the group of digits ending before aSepIndex (a thousands
+// separator) a valid group: 1 to 3 digits at the start of the number, else exactly 3?
+// aText     - text media 
+// aSepIndex - byte index of the thousands separator
+// aAttrs    - attributes (digits of the number type)
+// ***************************************************************************
+static bool isGroupBefore(TFAccess &aText, std::size_t aSepIndex, bool aAttrs[_SP_ATTR_END]) {
+  const TFConfig &cfg = config;
+  int count = 0;
+  std::size_t pos = getPrevCP(aText, aSepIndex);
+  while ((pos != nPos) && isDigit(getCP(aText, pos), aAttrs)) {
+    ++count;
+    pos = getPrevCP(aText, pos);
+  }
+  if ((pos != nPos) && (getCP(aText, pos) == cfg.thousandsSep) && (count == 3))
+    // group in the middle of a number: the groups before must be valid too
+    return(isGroupBefore(aText, pos, aAttrs));
+  return((count >= 1) && (count <= 3));
+}
+
+// ***************************************************************************
 // get the end position of a number starting at current position in media
 // aText    - text media 
 // aIndex   - byte index 0..
@@ -1292,6 +1329,8 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
   bool decimal = false;
   bool thousands = false;
   bool digit = false;
+  int groupDigits = 0;      // digits in the current group (strict thousands grouping)
+  bool grouped = false;     // a thousands separator was accepted
 
   // quick exit: a number can only start with a digit, a sign or the decimal point
   // (the loop below returns nPos for any other first character; checking it first saves
@@ -1329,6 +1368,11 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
             // preceeded by letter or decimal point, cannot be a number unless we are looking for embedded digits
             return(nPos);
       }    
+      // a group after a thousands separator belongs to the number before it ('567' in '1,234,567'),
+      // an embedded number may be any group of digits
+      if (!aAttrs[SP_ATTR_EMBEDDED] && (codePoint == cfg.thousandsSep) && isThousandsGroup(aText, index, aAttrs) &&
+          isGroupBefore(aText, curPos, aAttrs))
+        return(nPos);
       if (!aNoSign && ((codePoint == cfg.posSign) || (codePoint == cfg.negSign))) {
         // a sign belongs to the number ('-5' is -5, not 5) unless a digit is before it ('3-5'),
         // also at the start of the text; embedded numbers may ignore the sign (aNoSign)
@@ -1354,6 +1398,7 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
       digit = true;
       thousands = false;
       advance = true;      
+      ++groupDigits;
     } else if ((codePoint == cfg.posSign) || (codePoint == cfg.negSign)) {
       // +/- -> advance unless number has begun
       if (index != aIndex) 
@@ -1409,16 +1454,18 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
       if (index == aIndex) 
         return(nPos);
 
-      curPos = getNextCP(aText, index);
-      nextCodePoint = getCP(aText, curPos);
-      if (nextCodePoint == nPos)
-        // separator as last character -> number is valid
+      // strict grouping: 1 to 3 digits before the first separator, exactly 3 between separators,
+      // exactly 3 digits after it, none after the decimal point; otherwise the number ends here
+      // ('1,5' is 1 and 5, '150,5' is 150 and 5, '1,234,567' is one number)
+      if (decimal || (grouped ? (groupDigits != 3) : ((groupDigits < 1) || (groupDigits > 3))))
         break;
-      if (!isDigit(nextCodePoint, aAttrs))
-        // digit after decimal point, not a sentence end -> break
+      curPos = getNextCP(aText, index);
+      if ((curPos == nPos) || !isThousandsGroup(aText, curPos, aAttrs))
         break;
 
       thousands = true;
+      grouped = true;
+      groupDigits = 0;
       advance = true;  
     } else {
       // no digit or other character used in numbers
