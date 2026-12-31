@@ -1495,6 +1495,42 @@ std::size_t findStr(TFAccess &aText, const std::string &aSearch, std::size_t aSt
 }
 
 // ***************************************************************************
+// compare text at a position case insensitive with a string in upper case,
+// code point by code point: the upper case form may have another byte length
+// (U+00DF 'ß' 2 bytes -> U+1E9E 3 bytes)
+// aText   - text (string or media)
+// aPos    - position in text
+// aUpper  - string in upper case (upperText)
+// return  - number of text bytes matched, nPos if no match
+// ***************************************************************************
+template <typename T> static std::size_t matchUpperAtT(T &aText, std::size_t aPos, const std::string &aUpper) {
+  std::size_t posText = aPos, posUpper = 0;
+  char32_t cpText = 0, cpUpper = 0;
+
+  while (posUpper < aUpper.size()) {
+    if (posText >= aText.size())
+      return(nPos);
+    int lenUpper = getCP(aUpper, posUpper, cpUpper);
+    int lenText = getCP(aText, posText, cpText);
+    if ((lenUpper <= 0) || (lenText <= 0))
+      return(nPos);
+    if ((cpText != cpUpper) && (static_cast<char32_t>(Poco::Unicode::toUpper(cpText)) != cpUpper))
+      return(nPos);
+    posUpper += lenUpper;
+    posText += lenText;
+  }
+  return(posText - aPos);
+}
+
+std::size_t matchUpperAt(const std::string &aText, std::size_t aPos, const std::string &aUpper) {
+  return(matchUpperAtT(aText, aPos, aUpper));
+}
+
+std::size_t matchUpperAt(TFAccess &aText, std::size_t aPos, const std::string &aUpper) {
+  return(matchUpperAtT(aText, aPos, aUpper));
+}
+
+// ***************************************************************************
 // find a string in another string, case insensitive
 // aString  - string to look at
 // aSearch  - string to search for
@@ -1503,14 +1539,14 @@ std::size_t findStr(TFAccess &aText, const std::string &aSearch, std::size_t aSt
 // ***************************************************************************
 std::size_t findStrCase(const std::string &aString, const std::string &aSearch, std::size_t aStart) {
   std::string upperSearch = upperText(aSearch);
-  std::size_t len = upperSearch.size();
 
-  if (len > aString.size())
+  if (upperSearch.empty() || (aStart >= aString.size()))
     return (nPos);
 
   wchar_t c1 =  Poco::Unicode::toUpper(getCP(aSearch, 0)); 
 
-  for(std::size_t index = aStart; index < aString.size() - len + 1; ++index) {
+  // the text may be shorter in bytes than the upper case search string (U+00DF -> U+1E9E)
+  for(std::size_t index = aStart; index < aString.size(); ++index) {
     if (c1 <= 127) {
       if (c1 != std::toupper(getCP(aString, index)))
         continue;     
@@ -1518,7 +1554,7 @@ std::size_t findStrCase(const std::string &aString, const std::string &aSearch, 
       continue;     
     };
     
-    if (Poco::UTF8::icompare(upperSearch, aString.substr(index, len)) == 0) 
+    if (matchUpperAt(aString, index, upperSearch) != nPos) 
       return(index);  
   }
 
@@ -1542,14 +1578,13 @@ std::size_t findStrCase(TFAccess &aText, const std::string &aSearch, std::size_t
 
   // special case file
   std::string upperSearch = upperText(aSearch);
-  std::size_t len = upperSearch.size();
 
-  if (len > aText.size())
+  if (upperSearch.empty() || (aStart >= aText.size()))
     return (nPos);
 
   wchar_t c1 =  Poco::Unicode::toUpper(getCP(aSearch, 0)); 
 
-  for(std::size_t index = aStart; index < aText.size() - len + 1; ++index) {
+  for(std::size_t index = aStart; index < aText.size(); ++index) {
     if (c1 <= 127) {
       if (c1 != std::toupper(getCP(aText, index)))
         continue;     
@@ -1557,7 +1592,7 @@ std::size_t findStrCase(TFAccess &aText, const std::string &aSearch, std::size_t
       continue;     
     };
     
-    if (Poco::UTF8::icompare(upperSearch, aText.substr(index, len)) == 0) 
+    if (matchUpperAt(aText, index, upperSearch) != nPos) 
       return(index);  
   }
 

@@ -137,6 +137,8 @@ std::size_t findNumberBegin(TFAccess &aText, std::size_t aIndex, bool aAttrs[_SP
 std::size_t findText(std::vector<std::string> &aVec, const std::string &aString);
 std::size_t findStr(TFAccess &aText, const std::string &aSearch, std::size_t aStart);
 std::size_t findStrCase(TFAccess &aString, const std::string &aSearch, std::size_t aStart);
+std::size_t matchUpperAt(const std::string &aText, std::size_t aPos, const std::string &aUpper);
+std::size_t matchUpperAt(TFAccess &aText, std::size_t aPos, const std::string &aUpper);
 bool readFromFile(const std::string &aFile, std::string &aStr);
 bool writeToFile(const std::string &aFile, const std::string &aStr);
 void tokenize(const std::string &aList, const std::string &aSeperator, std::vector<std::string> &aTokens);

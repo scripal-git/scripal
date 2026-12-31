@@ -155,6 +155,19 @@ void setEncoding(int aEncoding) {
 }
 
 // ****************************************************************************
+// convert a result string from its encoding to the encoding of the interface
+// (a file's results are in the file's encoding, the caller expects its own one)
+// aText     - string
+// aEncoding - encoding of aText
+// ****************************************************************************
+static std::string toInterface(const std::string &aText, int aEncoding) {
+  if ((aEncoding == encoding) || (aEncoding == ENC_DEFAULT) || aText.empty())
+    return(aText);
+  std::string utf8 = (aEncoding == ENC_UTF8) ? aText : encToUtf8(aText, aEncoding);
+  return((encoding == ENC_UTF8) ? utf8 : utf8ToEnc(utf8, encoding));
+}
+
+// ****************************************************************************
 // set new object ID to use (curID is changed)
 // ****************************************************************************
 void getNewID() {
@@ -479,7 +492,7 @@ bool getResultStr(int aObjID, int aIndex, const char** aResult, int* aResultLen)
   try {
     if (aIndex < 0 || aIndex >= (int)objects.at(aObjID)->obj->results.size())
       return(false);
-    iMemory.addBuffer(objects.at(aObjID)->obj->results.text[aIndex], aResult, aResultLen);
+    iMemory.addBuffer(toInterface(objects.at(aObjID)->obj->results.text[aIndex], objects.at(aObjID)->obj->results.encoding), aResult, aResultLen);
     #ifdef DEBUG_SCRIPAL
     std::cout << "getResultStr[" << std::to_string(aIndex) << "] ,  " << std::string(*aResult) << "\n";
     #endif
@@ -502,7 +515,7 @@ bool getResultFileName(int aObjID, int aIndex, const char** aResult, int* aResul
   try {
     if (aIndex < 0 || aIndex >= (int)objects.at(aObjID)->obj->results.size())
       return(false);
-    iMemory.addBuffer(objects.at(aObjID)->obj->results.fileNames[aIndex], aResult, aResultLen);
+    iMemory.addBuffer(toInterface(objects.at(aObjID)->obj->results.fileNames[aIndex], ENC_UTF8), aResult, aResultLen);   // file names are UTF-8
     #ifdef DEBUG_SCRIPAL
     std::cout << "getResultFileName[" << std::to_string(aIndex) << "] ,  " << std::string(*aResult) << "\n";
     #endif
@@ -525,7 +538,7 @@ bool getResultTag(int aObjID, int aIndex, const char** aResult, int* aResultLen)
   try {
     if (aIndex < 0 || aIndex >= (int)objects.at(aObjID)->obj->results.size())
       return(false);
-    iMemory.addBuffer(objects.at(aObjID)->obj->results.tags[aIndex], aResult, aResultLen);
+    iMemory.addBuffer(toInterface(objects.at(aObjID)->obj->results.tags[aIndex], objects.at(aObjID)->obj->results.encoding), aResult, aResultLen);
     #ifdef DEBUG_SCRIPAL
     std::cout << "getResultTag[" << std::to_string(aIndex) << "] ,  " << std::string(*aResult) << "\n";
     #endif

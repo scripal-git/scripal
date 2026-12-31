@@ -18,12 +18,14 @@
 call Scripal with
 
 <pre>
-scripal [options] [source] [text]
+scripal [options] [--] [source] [text]
 </pre>
 
 where options are:
 <pre>
 -?                           : show version, usage and end
+--                           : end of options, the following arguments are source and text
+                               (for a text that starts with '-')
 -a path (--sourcefile=path)  : path to file holding source, may hold encoding e.g. utf8//path 
 -b path (--textfile=path)    : path to file holding text, may hold encoding e.g. utf8//path
 -c path (--config=path)      : use alternative config file, create if missing
@@ -57,6 +59,11 @@ where options are:
 ## escape arguments
 
 depending on your operating system, remember to escape arguments properly
+
+a text (or source) that starts with '-' would be read as an option: put **--** before source and text
+<pre>
+scripal -- "matchEnd find( int[-200,200] ); loop" "-150 201 99"
+</pre>
 
 escape ' in Linux (bash) inside single quotes, or put the source in double quotes
 <pre>

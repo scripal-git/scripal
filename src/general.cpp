@@ -175,9 +175,15 @@ void swapBytes(char32_t &aVal) {
 std::string homeDir() {
   #ifdef LINUX
    // store config file in ~/.config/scripal/scripal.cnf under Linux
+  // HOME first (as other tools do), then the password database; a user without entry
+  // (containers with arbitrary user IDs) gets the current directory instead of a crash
+  const char *home = std::getenv("HOME");
+  if ((home != nullptr) && (*home != '\0'))
+    return(std::string(home));
   struct passwd *pw = getpwuid(getuid());
-  const char *homedir = pw->pw_dir;
-  return(std::string(homedir));
+  if ((pw != nullptr) && (pw->pw_dir != nullptr))
+    return(std::string(pw->pw_dir));
+  return(".");
   #endif 
   #ifdef WINDOWS
   return(".");
@@ -782,14 +788,13 @@ std::string examplesToJSON(const std::vector<TFExmpl> aExamples, int aEncoding) 
 // aEncoding  - text encoding  
 // ****************************************************************************
 void encodeResults(const std::string &aOrgText, const std::string &aUTF8Text, TFScripal& aObj, int aEncoding) {
-  std::string convert;
   char32_t codePoint = 0;
-  std::size_t posUtf8 = 0, lenUtf8, lenEnc = 0, posEnc = 0, arrIndex = 0, charCount = 0;
-  bool start = true;
+  std::size_t posUtf8 = 0, lenUtf8, lenEnc = 0, posEnc = 0, charCount = 0;
   
   if (aEncoding != ENC_UTF8) {
     for (std::size_t index = 0; index < aObj.results.size(); ++index) {
       aObj.results.text[index] = utf8ToEnc(aObj.results.text[index], aEncoding);
+      aObj.results.tags[index] = utf8ToEnc(aObj.results.tags[index], aEncoding);   // texts and tags are in results.encoding
       if (aObj.results.positionType == POS_UTF8) {
         aObj.results.positions[index][0] = aObj.results.positions[index][1] = nVal;
       }
@@ -798,38 +803,49 @@ void encodeResults(const std::string &aOrgText, const std::string &aUTF8Text, TF
 
   aObj.results.encoding = aEncoding;
 
-  if (aObj.results.positionType == POS_UTF8) 
+  // UTF-8 positions, or byte offsets in UTF-8 text: nothing to convert
+  if ((aObj.results.positionType == POS_UTF8) || ((aObj.results.positionType == POS_OFFSET) && (aEncoding == ENC_UTF8)))
     return;
 
+  // UTF-8 byte positions of all result starts and ends (results may overlap or be unordered)
+  std::map<std::size_t, std::size_t> starts, ends;
+  for (std::size_t index = 0; index < aObj.results.size(); ++index) {
+    if (aObj.results.positions[index][0] < aUTF8Text.size())
+      starts[aObj.results.positions[index][0]] = nVal;
+    if (aObj.results.positions[index][1] < aUTF8Text.size())
+      ends[aObj.results.positions[index][1]] = nVal;
+  }
+  if (starts.empty() && ends.empty())
+    return;
+
+  // single pass over the text: byte offset in the original encoding or character count
   while (posUtf8 < aUTF8Text.size()) {
-    // convert
     lenUtf8 = getCP(aUTF8Text, posUtf8, codePoint);
     lenEnc = getCP(aOrgText, posEnc, codePoint, aEncoding);
-    if (lenEnc == 0)
-      convert = "";
+    if (lenUtf8 == 0)
+      break;
 
-    if (arrIndex < aObj.results.size()) {
-      // check array bounds
-      if ((posUtf8 == aObj.results.positions[arrIndex][0]) && start) {
-        if  (aObj.results.positionType == POS_OFFSET)
-          aObj.results.positions[arrIndex][0] = posEnc;
-        else  
-          aObj.results.positions[arrIndex][0] = charCount;
-        start = false;
-      }
-      if (((posUtf8 +  lenUtf8 - 1) == aObj.results.positions[arrIndex][1]) && (!start)) {
-        if  (aObj.results.positionType == POS_OFFSET)
-          aObj.results.positions[arrIndex][1] = posEnc + lenEnc -1 ;
-        else  
-          aObj.results.positions[arrIndex][1] = charCount;
-        ++arrIndex;
-        start = true;
-      }
-    };
+    auto start = starts.find(posUtf8);
+    if (start != starts.end())
+      start->second = (aObj.results.positionType == POS_OFFSET) ? posEnc : charCount;
+    auto end = ends.find(posUtf8 + lenUtf8 - 1);
+    if (end != ends.end())
+      end->second = (aObj.results.positionType == POS_OFFSET) ? posEnc + lenEnc - 1 : charCount;
 
     posUtf8 += lenUtf8;
     posEnc += lenEnc;
-    ++charCount;
+    // a byte order mark at the start of the text is not a character
+    if (!((posUtf8 == lenUtf8) && (codePoint == 0xFEFF)))
+      ++charCount;
+  }
+
+  for (std::size_t index = 0; index < aObj.results.size(); ++index) {
+    auto start = starts.find(aObj.results.positions[index][0]);
+    if ((start != starts.end()) && (start->second != nVal))
+      aObj.results.positions[index][0] = start->second;
+    auto end = ends.find(aObj.results.positions[index][1]);
+    if ((end != ends.end()) && (end->second != nVal))
+      aObj.results.positions[index][1] = end->second;
   }
 /* 
   // ouput result
@@ -1033,10 +1049,10 @@ void initConfig(const std::string aPath, int aEncoding) {
 
     path = homeDir() + "/.config/scripal";
     if ((!std::filesystem::exists(path))) {
-      try {
-        std::string callExt = "mkdir " + path;
-        bool res = std::system(callExt.c_str());
-      } catch (const std::exception &aExc) {
+      // no shell call: works with spaces in the path and creates ~/.config if missing
+      std::error_code ec;
+      std::filesystem::create_directories(path, ec);
+      if (ec) {
         setError(ERR_FILE +", file " + path + " create directory or config file");
         return;
       }  

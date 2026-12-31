@@ -71,7 +71,14 @@
 namespace Scripal {
   
 // library version
-const std::string VERSION  = "1.0.9";
+const std::string VERSION  = "1.0.10";
+// V_1.0.10
+// case insensitive text ('~') with letters whose upper case has another byte length (U+00DF) matched wrong text
+// each() matches a partial sequence ('my', 'my cat' ...); POS_COUNT also for UTF-8 text and files, BOM not counted
+// file results in the interface encoding (C interface, wrappers), tags converted, fileSearch results all UTF-8
+// files without BOM that are not valid UTF-8 read as Windows-1252; wrappers default to ENC_DEFAULT for files
+// explicit encoding of initLibrary/libInit wins over the config file; config folder created without a shell
+// C interface: configGet*/configSet* declared, index checks; CLI: '--' ends the options
 // V_1.0.9
 // splitFile with the same in- and output file returns false (it emptied the file)
 // an attribute without operand ('find( int )') or a number attribute on another operand is a compile error

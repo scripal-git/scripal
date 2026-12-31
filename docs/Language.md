@@ -364,7 +364,7 @@ controls have various functions: grouping operator blocks, ending lines etc.
 Scripal is UTF-8 based, all internals use this encoding. Result positions are byte positions, not character positions, since character positions are of little use for further processing in many programming languages.
 Result regions may be open, that is only one side is a byte position, denoting everything from here [byte pos, nPos] or up to here [nPos, byte pos]. nPos represents the NULL position.
 **Result positions are related to the position in the UTF-8 representation of the text.** <br>
-If the character encoding is different, positions take time to calculate, so they are set to NaN (not a number). Set **config.positionType** to POS_OFFSET for byte positions in the native encoding or POS_COUNT for character counts (0...).
+If the character encoding is different, positions take time to calculate, so they are set to NaN (not a number). Set **config.positionType** to POS_OFFSET for byte positions in the native encoding or POS_COUNT for character counts (0..., also for UTF-8 text; a byte order mark is not counted).
 These two settings take extra processing time, use them if the positions are needed.
 nPos is written as -1 in JSON results, NaN as -2. In the other result formats, the words are written out.
 
@@ -485,7 +485,7 @@ It supports various other encodings: UTF-16BE, UTF-16LE, UTF-32BE, UTF-32LE, Lat
 
 The internal encodings are:
 
-* ENC_DEFAULT  = 1   , use the encoding given in config.encoding; for files, a byte order mark (UTF-8, UTF-16, UTF-32) is detected first. Be careful: the encoding of a console is sometimes not specified, we recommend Windows Terminal and PowerShell with UTF-8 encoding  
+* ENC_DEFAULT  = 1   , use the encoding given in config.encoding; for files, a byte order mark (UTF-8, UTF-16, UTF-32) is detected first, and a file without one that is not valid UTF-8 is read as Windows-1252 (a superset of the printable Latin-1 characters) if the default encoding is UTF-8. Be careful: the encoding of a console is sometimes not specified, we recommend Windows Terminal and PowerShell with UTF-8 encoding  
 * ENC_UTF8     = 2   , UTF-8
 * ENC_UTF16L   = 3   , UTF-16LE
 * ENC_UTF16B   = 4   , UTF-16BE

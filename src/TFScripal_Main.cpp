@@ -158,6 +158,8 @@ bool TFScripal::match(const std::string &aText, int aEncoding) {
 
   if (aEncoding != ENC_UTF8)  
     encodeResults(aText, curText, *this, aEncoding);
+  else if (results.positionType == POS_COUNT)
+    encodeResults(aText, aText, *this, ENC_UTF8);     // character positions in UTF-8 text
   else
     results.encoding = ENC_UTF8;    // not reset by results.init, may hold the encoding of a former match
 
@@ -165,11 +167,49 @@ bool TFScripal::match(const std::string &aText, int aEncoding) {
 }
  
 // ****************************************************************************
+// is the file valid UTF-8? read in blocks, stops at the first invalid sequence
+// aFile  - path to file 
+// return - true if valid (also for an empty or unreadable file)
+// ****************************************************************************
+static bool isUTF8File(const std::string &aFile) {
+  std::ifstream file(aFile, std::ios_base::binary);
+  if (!file)
+    return(true);
+  std::vector<char> block(1 << 20);
+  int need = 0;                       // continuation bytes still expected
+  unsigned char low = 0x80, high = 0xBF;  // allowed range of the next continuation byte
+  while (file) {
+    file.read(block.data(), (std::streamsize)block.size());
+    std::streamsize count = file.gcount();
+    for (std::streamsize i = 0; i < count; ++i) {
+      unsigned char c = (unsigned char)block[i];
+      if (need > 0) {
+        if ((c < low) || (c > high))
+          return(false);
+        low = 0x80; high = 0xBF;
+        --need;
+      } else if (c >= 0x80) {
+        if ((c >= 0xC2) && (c <= 0xDF)) { need = 1; }
+        else if (c == 0xE0) { need = 2; low = 0xA0; }                  // no overlong forms
+        else if (c == 0xED) { need = 2; high = 0x9F; }                 // no surrogates
+        else if ((c >= 0xE1) && (c <= 0xEF)) { need = 2; }
+        else if (c == 0xF0) { need = 3; low = 0x90; }
+        else if ((c >= 0xF1) && (c <= 0xF3)) { need = 3; }
+        else if (c == 0xF4) { need = 3; high = 0x8F; }                 // up to U+10FFFF
+        else return(false);
+      }
+    }
+  }
+  return(need == 0);
+}
+
+// ****************************************************************************
 // match object against file
 // aFile         - path to file 
-// aFileEncoding - encoding of file, ENC_DEFAULT if unknown
-//                 set aFileEncoding to encoding detected
-// return - true if at least one result occured
+// aFileEncoding - encoding of file, ENC_DEFAULT if unknown (BOM, else the environment's
+//                 encoding; a file that is not valid UTF-8 is read as Windows-1252)
+//                 the encoding used is stored in results.encoding
+// return - true if at least one result occurred
 // ****************************************************************************
 bool TFScripal::matchFile(const std::string &aFile, int aFileEncoding) {
   bool result;
@@ -187,8 +227,13 @@ bool TFScripal::matchFile(const std::string &aFile, int aFileEncoding) {
     curEncoding = (int)getBOMEncoding(text, 0);
     
     // if no BOM -> use environments default ecoding
-    if (curEncoding == ENC_DEFAULT)
+    if (curEncoding == ENC_DEFAULT) {
       curEncoding = encoding;
+      // a file that is not valid UTF-8 (Latin-1, Windows-1252 ...) is read as Windows-1252,
+      // a superset of the printable Latin-1 characters, instead of producing broken UTF-8
+      if ((curEncoding == ENC_UTF8) && !isUTF8File(aFile))
+        curEncoding = ENC_WIN1252;
+    }
     aFileEncoding = curEncoding;
   };
 
@@ -219,6 +264,11 @@ bool TFScripal::matchFile(const std::string &aFile, int aFileEncoding) {
   // positions refer to the converted file content (textSource), not to the Scripal source
   if (aFileEncoding != ENC_UTF8)  
     encodeResults(fileContent, textSource, *this, aFileEncoding);
+  else if (results.positionType == POS_COUNT) {
+    // character positions in UTF-8 text: the file was matched without reading it at once
+    fileContent = text.read();
+    encodeResults(fileContent, fileContent, *this, ENC_UTF8);
+  }
   else
     results.encoding = ENC_UTF8;    // not reset by results.init, may hold the encoding of a former match
   
@@ -1359,6 +1409,7 @@ bool TFScripal::fileSearch(const std::string &aPath, const std::string &aDirExte
  
   results.init(matchType, config.positionType);
   obj.results.init(matchType, config.positionType);
+  results.encoding = ENC_UTF8;     // results of all files are converted to UTF-8
 
   while (files.error == 0) {
     files.iterate();
@@ -1381,8 +1432,14 @@ bool TFScripal::fileSearch(const std::string &aPath, const std::string &aDirExte
     bool fileMatched = obj.matchFile(tmpFileName, curEncoding);
     removeTmpFile(tmpFileName, fileName);
     if (fileMatched) {
-      for (std::size_t index = 0; index < obj.results.size(); ++index) 
+      // the files may have different encodings: the merged results are all UTF-8
+      for (std::size_t index = 0; index < obj.results.size(); ++index) {
         obj.results.fileNames[index]  = fileName;
+        if (obj.results.encoding != ENC_UTF8) {
+          obj.results.text[index] = encToUtf8(obj.results.text[index], obj.results.encoding);
+          obj.results.tags[index] = encToUtf8(obj.results.tags[index], obj.results.encoding);
+        }
+      }
       
       results.matchType = obj.results.matchType;
 

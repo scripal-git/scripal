@@ -582,10 +582,12 @@ isInline void TFScripal::matchText(TFOperand& aOpd) {
       addNegMatch(posPtr, aOpd);
     }
   } else {
-    // ignore case
-    if (upperText(text.substr(posPtr, textPart->size())) == *textPart) {
+    // ignore case: compared code point by code point, the matched text may have
+    // another byte length than the upper case pattern (U+00DF 'ß' -> U+1E9E)
+    std::size_t len = matchUpperAt(text, posPtr, *textPart);
+    if (len != nPos) {
       // positive match
-      std::size_t curEnd = posPtr + textPart->size() - 1;
+      std::size_t curEnd = posPtr + len - 1;
       addPosMatch(posPtr, curEnd, aOpd);
       setLogicPos(curEnd + 1, aOpd);
     } else {
@@ -695,7 +697,8 @@ isInline uint16_t TFScripal::logicalEach(TFOperand& aOpd, TFOperand& aParentOpd)
   bool lastOpd =(&aOpd == &aParentOpd.operands.back()); 
 
   if (!aOpd.hasMatch) { 
-    if (aOpd.matchCount > 0) {
+    // the parent counts the sub operands matched so far (the failed operand itself has none)
+    if (aParentOpd.matchCount > 0) {
       // at least one match -> quit parent operand
       return(SP_MATCH | SP_BREAKOPD);
     } else {
@@ -703,7 +706,7 @@ isInline uint16_t TFScripal::logicalEach(TFOperand& aOpd, TFOperand& aParentOpd)
       return(SP_NOMATCH | SP_BREAKOPD);
     } 
   } else {
-    ++aOpd.matchCount;
+    ++aParentOpd.matchCount;
     if ((lastOpd) || (aParentOpd.emptyRun))
       // at least one match -> quit parent operand
       return(SP_MATCH | SP_BREAKOPD);

@@ -404,6 +404,7 @@ const std::string getOpt(const std::vector<std::string>& aArgs, std::map<TFOptio
   aOpts.clear();
   std::size_t index = 0, mainArg = 0;
   TFOption* opt = nullptr;
+  bool endOfOptions = false;     // after '--' all arguments are source and text, also if they start with '-'
 
   if (aArgs.size() == 0)
     return("");
@@ -413,7 +414,12 @@ const std::string getOpt(const std::vector<std::string>& aArgs, std::map<TFOptio
     trimText(arg);
  
     bool option = false, longOpt = false; 
-    if (arg[0] == '-') {
+    if (!endOfOptions && (arg == "--")) {
+      endOfOptions = true;
+      ++index;
+      continue;
+    }
+    if (!endOfOptions && (arg.size() > 0) && (arg[0] == '-')) {
       // new option
       option = true;
       if (arg.size() > 1) 
@@ -543,8 +549,10 @@ const std::string setOpt(std::map<TFOption*, std::string>& aOpts) {
 // print program usage 
 // ****************************************************************************
 void printUsage() {
-  output("scripal (VERSION " + VERSION + "): [options] [source] [text]\n\n"
+  output("scripal (VERSION " + VERSION + "): [options] [--] [source] [text]\n\n"
                "\t-?                           : show version, usage and end\n" 
+               "\t--                           : end of options, the following arguments are source and text\n"
+               "\t                               (for a text that starts with '-')\n" 
                "\t-a path (--sourcefile=path)  : path to file holding source, may hold encoding e.g. utf8//path \n" 
                "\t-b path (--textfile=path)    : path to file holding text, may hold encoding e.g. utf8//path\n" 
                "\t-c path (--config=path)      : use alternative config file, create if missing\n" 
@@ -932,7 +940,7 @@ int main(int argc, char** argv) {
 
   // convert arguments from environment's encoding to UTF-8
   if (encoding != ENC_UTF8)
-    for (auto elm: argList) 
+    for (auto &elm: argList) 
       elm = encToUtf8(elm, encoding);
   
   // *************************************
@@ -958,8 +966,8 @@ int main(int argc, char** argv) {
     };
   };
   
-  // init library
-  initLibrary(configFile, encoding);
+  // init library: ENC_DEFAULT -> encoding of the config file, else of the locale (as detected above)
+  initLibrary(configFile, ENC_DEFAULT);
   if (errorMsg != ERR_NONE) {
     output(errorMsg + "\n");
     exitStatus = 1;

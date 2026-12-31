@@ -536,7 +536,7 @@ namespace ScripalWrapper
             return result;
         }
 
-        public bool matchFile(string file, int fileEncoding = Scripal.ENC_UTF8)
+        public bool matchFile(string file, int fileEncoding = Scripal.ENC_DEFAULT)
         {
             Scripal.clearErr();
             IntPtr fileC = Scripal.StringToUtf8(file, out int fileLen);
@@ -562,7 +562,7 @@ namespace ScripalWrapper
             return result;
         }
 
-        public bool replaceFile(string fileIn, string fileOut, string replace, int fileEncoding = Scripal.ENC_UTF8)
+        public bool replaceFile(string fileIn, string fileOut, string replace, int fileEncoding = Scripal.ENC_DEFAULT)
         {
             Scripal.clearErr();
             IntPtr fileInC = Scripal.StringToUtf8(fileIn, out int fileInLen);
@@ -590,7 +590,7 @@ namespace ScripalWrapper
             return result;
         }
 
-        public bool splitFile(string fileIn, string fileOut, int fileEncoding = Scripal.ENC_UTF8)
+        public bool splitFile(string fileIn, string fileOut, int fileEncoding = Scripal.ENC_DEFAULT)
         {
             Scripal.clearErr();
             IntPtr fileInC = Scripal.StringToUtf8(fileIn, out int fileInLen);

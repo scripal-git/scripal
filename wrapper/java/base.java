@@ -507,7 +507,7 @@ public class base {
         
         // Overloaded matchFile with default encoding ENC_UTF8
         public boolean matchFile(String file) {
-            return matchFile(file, ENC_UTF8);
+            return matchFile(file, ENC_DEFAULT);
         }
         
         public boolean replace(String text, String replace) {
@@ -551,7 +551,7 @@ public class base {
         
         // Overloaded replaceFile with default encoding ENC_UTF8
         public boolean replaceFile(String fileIn, String fileOut, String replace) {
-            return replaceFile(fileIn, fileOut, replace, ENC_UTF8);
+            return replaceFile(fileIn, fileOut, replace, ENC_DEFAULT);
         }
         
         public boolean split(String text) {
@@ -590,7 +590,7 @@ public class base {
         
         // Overloaded splitFile with default encoding ENC_UTF8
         public boolean splitFile(String fileIn, String fileOut) {
-            return splitFile(fileIn, fileOut, ENC_UTF8);
+            return splitFile(fileIn, fileOut, ENC_DEFAULT);
         }
         
         public boolean searchFiles(String path, String dirExtension, boolean recursive) {

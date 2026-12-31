@@ -364,7 +364,7 @@ class TFScripal {
     return result;
   }
   
-  matchFile(file, fileEncoding = ENC_UTF8) {
+  matchFile(file, fileEncoding = ENC_DEFAULT) {
     clearErr();
     let fileC = Buffer.from(file, "utf8");
     let result = scripalLib.matchFile(this.id, fileC.toString(), fileC.length, fileEncoding) ? true : false;
@@ -383,7 +383,7 @@ class TFScripal {
     return result;
   }
   
-  replaceFile(fileIn, fileOut, replaceStr, fileEncoding = ENC_UTF8) {
+  replaceFile(fileIn, fileOut, replaceStr, fileEncoding = ENC_DEFAULT) {
     clearErr();
     let fileInC = Buffer.from(fileIn, "utf8");
     let fileOutC = Buffer.from(fileOut, "utf8");
@@ -404,7 +404,7 @@ class TFScripal {
     return result;
   }
   
-  splitFile(fileIn, fileOut, fileEncoding = ENC_UTF8) {
+  splitFile(fileIn, fileOut, fileEncoding = ENC_DEFAULT) {
     clearErr();
     let fileInC = Buffer.from(fileIn, "utf8");
     let fileOutC = Buffer.from(fileOut, "utf8");

@@ -39,7 +39,7 @@ class  TFScripal {
   LIB_EXPORT bool replaceFile(const std::string &aFileIn, const std::string &aFileOut, const std::string &aReplace, int aFileEncoding = ENC_DEFAULT);
 
   LIB_EXPORT bool split(const std::string &aText, int aEncoding = ENC_UTF8);
-  LIB_EXPORT bool splitFile(const std::string &aFileIn, const std::string &aFileOut, int aFileEncoding = ENC_UTF8);
+  LIB_EXPORT bool splitFile(const std::string &aFileIn, const std::string &aFileOut, int aFileEncoding = ENC_DEFAULT);
   LIB_EXPORT bool fileSearch(const std::string &aPath, const std::string &aDirExtension, bool aRecursive);
  
   std::string resultsToHRF(int aEncoding = ENC_UTF8); 

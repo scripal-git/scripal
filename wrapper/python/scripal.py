@@ -418,7 +418,7 @@ class TFScripal:
     self.fillResults()
     return result
 
-  def matchFile(self, file, fileEncoding = ENC_UTF8):
+  def matchFile(self, file, fileEncoding = ENC_DEFAULT):
     clearErr()
     fileC = file.encode("utf-8")
     result = bool(scripalLib.matchFile(c_int(self.id), c_char_p(fileC), c_int(len(fileC)), c_int(fileEncoding)))
@@ -435,7 +435,7 @@ class TFScripal:
     self.fillResults()
     return result
 
-  def replaceFile(self, fileIn, fileOut, replace, fileEncoding = ENC_UTF8):
+  def replaceFile(self, fileIn, fileOut, replace, fileEncoding = ENC_DEFAULT):
     clearErr()
     fileInC = fileIn.encode("utf-8")
     fileOutC = fileOut.encode("utf-8")
@@ -454,7 +454,7 @@ class TFScripal:
     self.fillResults()
     return result
 
-  def splitFile(self, fileIn, fileOut, fileEncoding = ENC_UTF8):
+  def splitFile(self, fileIn, fileOut, fileEncoding = ENC_DEFAULT):
     clearErr()
     fileInC = fileIn.encode("utf-8")
     fileOutC = fileOut.encode("utf-8")

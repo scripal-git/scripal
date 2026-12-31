@@ -793,7 +793,7 @@ void unitTestFileReplace() {
 };
 
 // ****************************************************************************
-// regression tests for the fixes in versions 1.0.6 and 1.0.9, prints PASS/FAIL per check
+// regression tests for the fixes in versions 1.0.6, 1.0.9 and 1.0.10, prints PASS/FAIL per check
 // ****************************************************************************
 static int fixFailures = 0;
 
@@ -801,6 +801,13 @@ static void checkFix(const std::string &aName, bool aOk, const std::string &aGot
   output(std::string(aOk ? "PASS " : "FAIL ") + aName + (aOk ? "" : "  (got: " + aGot + ")") + "\n");
   if (!aOk)
     ++fixFailures;
+}
+
+static std::string joinPositions(TFScripal *aObj) {
+  std::string result;
+  for (std::size_t i = 0; i < aObj->results.size(); ++i)
+    result += "[" + std::to_string(aObj->results.positions[i][0]) + "," + std::to_string(aObj->results.positions[i][1]) + "]";
+  return(result);
 }
 
 static std::string joinResults(TFScripal *aObj, bool aWithFiles = false) {
@@ -988,6 +995,8 @@ void unitTestFixes() {
     clearError();
   }
 
+  // ---- fixes in version 1.0.10 ----
+
   // C interface config functions: exported, index checked, list values converted to UTF-8
   {
     int oldEncoding = encoding;
@@ -1013,6 +1022,105 @@ void unitTestFixes() {
     deletePtr(val);
     encoding = oldEncoding;
   }
+
+  // each() matches the operands in order as long as they match, also a partial sequence
+  for (auto &test : std::vector<std::pair<std::string, std::string>>{
+         {"my cat is hungry", "my cat is hungry"}, {"my cat", "my cat"}, {"my dog", "my "}, {"my", "my"}, {"your cat", ""}}) {
+    clearError();
+    obj = new TFScripal("match each('my' blank 'cat' blank 'is' blank 'hungry')");
+    obj->match(test.first);
+    std::string got = (obj->results.size() > 0) ? obj->results.text[0] : "";
+    checkFix("each(...) on '" + test.first + "'", got == test.second, got);
+    delete obj;
+  }
+
+  // case insensitive text whose upper case form has another byte length: U+00DF 'ß' -> U+1E9E
+  for (auto &test : std::vector<std::pair<std::string, std::string>>{
+         {"\xc3\x9f" "x", "[0,1]"}, {"Gr\xc3\xb6\xc3\x9f" "e 500", "[0,6]"}}) {
+    clearError();
+    obj = new TFScripal(test.first[0] == 'G' ? "match find( ~'gr\xc3\xb6\xc3\x9f" "e' )" : "match find( ~'\xc3\x9f' )");
+    obj->match(test.first);
+    std::string got = joinPositions(obj);
+    checkFix("case insensitive '" + test.first + "'", got == test.second, got);
+    delete obj;
+  }
+
+  // positions as character counts (POS_COUNT) also for UTF-8 text and files, a BOM is not counted
+  {
+    int oldPosType = config.positionType;
+    int oldEncoding = encoding;
+    encoding = ENC_UTF8;
+    config.positionType = POS_COUNT;
+    const std::string u8 = "Gr\xc3\xb6\xc3\x9f" "e 500 und 70";        // Größe 500 und 70
+    writeFile(base / "count-u8.txt", "\xef\xbb\xbf" + u8);
+    obj = new TFScripal("matchEnd find( int[1,1000] ); loop");
+    obj->match(u8);
+    std::string got = joinPositions(obj);
+    checkFix("POS_COUNT UTF-8 text", got == "[6,8][14,15]", got);
+    obj->matchFile((base / "count-u8.txt").string(), ENC_DEFAULT);
+    got = joinPositions(obj);
+    checkFix("POS_COUNT UTF-8 file with BOM", got == "[6,8][14,15]", got);
+    obj->match(utf8ToEnc(u8, ENC_LATIN1), ENC_LATIN1);
+    got = joinPositions(obj);
+    checkFix("POS_COUNT Latin-1 text", got == "[6,8][14,15]", got);
+    delete obj;
+    config.positionType = oldPosType;
+
+    // a file without BOM that is not valid UTF-8 is read as Windows-1252 (Latin-1)
+    writeFile(base / "latin1.txt", utf8ToEnc(u8, ENC_LATIN1));
+    obj = new TFScripal("matchEnd find( 'Gr' ~'\xc3\xb6\xc3\x9f' ); tag 'w\xc3\xb6rt'; loop");
+    obj->matchFile((base / "latin1.txt").string(), ENC_DEFAULT);
+    got = (obj->results.size() > 0) ? encToUtf8(obj->results.text[0], obj->results.encoding) : "";
+    checkFix("Latin-1 file without BOM", (obj->results.encoding == ENC_WIN1252) && (got == "Gr\xc3\xb6\xc3\x9f"),
+             std::to_string(obj->results.encoding) + " " + got);
+    got = (obj->results.size() > 0) ? encToUtf8(obj->results.tags[0], obj->results.encoding) : "";
+    checkFix("tags are in the results' encoding", got == "w\xc3\xb6rt", got);
+    delete obj;
+
+    // the C interface returns a file's results in the interface encoding (UTF-8 here)
+    const char* val = NULL;
+    int valLen = 0;
+    std::string source = "matchEnd find( 'Gr' ~'\xc3\xb6\xc3\x9f' ); tag 'w\xc3\xb6rt'; loop";
+    std::string file = (base / "latin1.txt").string();
+    int id = newCodeObj(source.c_str(), (int)source.size());
+    matchFile(id, file.c_str(), (int)file.size(), ENC_DEFAULT);
+    got = getResultStr(id, 0, &val, &valLen) ? std::string(val, valLen) : "";
+    std::string tag = getResultTag(id, 0, &val, &valLen) ? std::string(val, valLen) : "";
+    checkFix("getResultStr/getResultTag of a Latin-1 file", (got == "Gr\xc3\xb6\xc3\x9f") && (tag == "w\xc3\xb6rt"), got + " " + tag);
+    deleteObj(id);
+    deletePtr(val);
+
+    // fileSearch over files with different encodings: all results UTF-8
+    std::filesystem::create_directories(base / "mixed", ec);
+    writeFile(base / "mixed" / "a.txt", u8);
+    writeFile(base / "mixed" / "b.txt", utf8ToEnc(u8, ENC_LATIN1));
+    writeFile(base / "mixed" / "c.txt", "\xff\xfe" + utf8ToEnc(u8, ENC_UTF16L));
+    obj = new TFScripal("matchEnd find( 'Gr' ~'\xc3\xb6\xc3\x9f' ); loop");
+    obj->fileSearch((base / "mixed").string(), "txt", false);
+    got = joinResults(obj);
+    checkFix("fileSearch with mixed encodings", (obj->results.encoding == ENC_UTF8) &&
+             (got == "Gr\xc3\xb6\xc3\x9f|Gr\xc3\xb6\xc3\x9f|Gr\xc3\xb6\xc3\x9f"), got);
+    delete obj;
+    encoding = oldEncoding;
+    clearError();
+  }
+
+  #ifdef LINUX
+  // the home directory comes from HOME (spaces allowed), the config folder is created without a shell
+  {
+    const char* oldHome = std::getenv("HOME");
+    std::string savedHome = oldHome ? oldHome : "";
+    std::filesystem::path home = base / "home with space";
+    setenv("HOME", home.string().c_str(), 1);
+    bool homeOk = (homeDir() == home.string());
+    TFConfig savedConfig = config;
+    initConfig("", ENC_UTF8);
+    config = savedConfig;
+    if (oldHome) setenv("HOME", savedHome.c_str(), 1); else unsetenv("HOME");
+    checkFix("home directory with spaces", homeOk && std::filesystem::exists(home / ".config" / "scripal" / "scripal.cnf"));
+    clearError();
+  }
+  #endif
 
   std::filesystem::remove_all(base, ec);
   output(fixFailures == 0 ? "\nall fix checks passed\n" : "\n" + std::to_string(fixFailures) + " fix check(s) FAILED\n");

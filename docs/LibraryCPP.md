@@ -19,7 +19,7 @@ bool initLibrary(const std::string aConfigPath, int aEncoding = ENC_DEFAULT);
 
 where aConfigPath is the path to the config file and aEncoding the character encoding of the environment.
 If aConfigPath is "", the default file is used. \
-If aEncoding is ENC_DEFAULT, the encoding of the config file (config value encoding) or of the locale is used. If the config file sets an encoding other than "default", that encoding is used instead of aEncoding.
+If aEncoding is ENC_DEFAULT, the encoding of the config file (config value encoding) or, if that is "default" too, the encoding of the locale is used. An explicit aEncoding takes precedence over the config file.
 
 At the end of a thread or entire process call 
 <pre>
@@ -209,7 +209,9 @@ bool TFScripal::match(const std::string &aText, int aEncoding = ENC_UTF8);
 // ****************************************************************************
 // match object against file
 // aFile         - path to file 
-// aFileEncoding - encoding of file, ENC_DEFAULT if unknown
+// aFileEncoding - encoding of file, ENC_DEFAULT if unknown (byte order mark, else the default
+//                 encoding; a file that is not valid UTF-8 is read as Windows-1252)
+//                 results.encoding holds the encoding used, results.text and results.tags are in it
 // return - true if at least one result occurred
 // ****************************************************************************  
 bool TFScripal::matchFile(const std::string &aFile, int aFileEncoding = ENC_DEFAULT);
@@ -251,7 +253,7 @@ bool TFScripal::split(const std::string &aText, int aEncoding = ENC_UTF8);
 // aFileEncoding - encoding of file, ENC_DEFAULT if unknown
 // return        - true if at least one result occurred
 // ****************************************************************************
-bool TFScripal::splitFile(const std::string &aFileIn, const std::string &aFileOut, int aFileEncoding = ENC_UTF8);
+bool TFScripal::splitFile(const std::string &aFileIn, const std::string &aFileOut, int aFileEncoding = ENC_DEFAULT);
 
 // ****************************************************************************
 // search for files where the object matches, the results are stored in the object

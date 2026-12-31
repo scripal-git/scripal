@@ -79,7 +79,7 @@ g++ main.cpp -Wall -o scripalTest -L/usr/lib/scripal -Wl,-rpath,/usr/lib/scripal
 Running scripalTest should print something like:
 
 <pre>
-Version: 1.0.9
+Version: 1.0.10
 
 source match result: true, no. of results: 4
 'apple', [15, 19]

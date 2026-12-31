@@ -74,8 +74,9 @@ A Scripal object is based on the class TFScripal, the constructors are
 
 * match the object against a file<br>
   returns true if at least one occurrence was found<br>
-  aFileEncoding is the character encoding of the file, set to ENC_DEFAULT to guess the encoding<br>
-  ENC_DEFAULT detects a byte order mark (UTF-8, UTF-16 and UTF-32, little and big endian, since version 1.0.9), files without one are read in the default encoding<br>
+  aFileEncoding is the character encoding of the file, set to ENC_DEFAULT (the default of the wrappers) to guess the encoding<br>
+  ENC_DEFAULT detects a byte order mark (UTF-8, UTF-16 and UTF-32, little and big endian), files without one are read in the default encoding; if that is UTF-8 and the file is not valid UTF-8 (e.g. Latin-1), the file is read as Windows-1252<br>
+  results.encoding holds the encoding used; the wrappers return the results in their own encoding<br>
 **bool obj.matchFile(string aFile, int aFileEncoding)**
 
 * replace all matched occurrences with the given string aReplace, the result text is results.text[0]<br>
@@ -219,4 +220,4 @@ by all threads.
 ### result position types (set in config, element positionType)
 **POS_UTF8 = 1** &nbsp;&nbsp; byte positions in the UTF-8 encoded text <br>
 **POS_OFFSET = 2** &nbsp;&nbsp; byte offsets in the character encoding of the text <br>
-**POS_COUNT = 3** &nbsp;&nbsp; character (Unicode code point) counts <br>
+**POS_COUNT = 3** &nbsp;&nbsp; character (Unicode code point) counts, also for UTF-8 text; a byte order mark is not counted <br>

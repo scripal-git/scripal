@@ -19,7 +19,7 @@ std::string lineEnd = "\r\n";
 
 TFNum INFINTE_VALUE = std::numeric_limits<TFNum>::infinity();       // infinite value  
 TFNum MAX_VALUE = (std::numeric_limits<TFNum>::max)();              // maximum possible value
-TFNum MIN_VALUE = (std::numeric_limits<TFNum>::min)();              // minimum possible value
+TFNum MIN_VALUE = (std::numeric_limits<TFNum>::lowest)();           // minimum possible value (min() is the smallest positive one)
 
 std::map<std::string, int> encNames = { \
   {"default", ENC_DEFAULT}, \

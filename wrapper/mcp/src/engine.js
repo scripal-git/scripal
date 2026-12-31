@@ -177,26 +177,34 @@ function decodeUnicode(buf, enc) {
   return out;
 }
 
-// Match a file. UTF-16/32 files (BOM) are decoded here and matched as text: the library would return
-// the results in the file's encoding without UTF-8 positions, so texts and line numbers would be lost.
-// For those files the byte ranges refer to the decoded text in UTF-8, reported as 'encoding'.
+// not valid UTF-8 (Latin-1, Windows-1252 ...)?
+function notUTF8(buf) {
+  try { new TextDecoder("utf-8", { fatal: true }).decode(buf); return false; } catch { return true; }
+}
+
+// Windows-1252, as the library reads such files (a superset of the printable Latin-1 characters)
+function decodeWindows1252(buf) {
+  try { return new TextDecoder("windows-1252").decode(buf); } catch { return buf.toString("latin1"); }
+}
+
+// Match a file. UTF-16/32 files (BOM) and files that are not valid UTF-8 (read as Windows-1252, like
+// the library does) are decoded here and matched as text: the library would return no UTF-8 positions
+// for them, so line numbers would be lost. For those files the byte ranges refer to the decoded text
+// in UTF-8, reported as 'encoding'.
 function matchFileWith(obj, abs, size) {
   let enc = null, buf = null;
   if (size <= MAX_TEXT_BYTES) {
     try {
-      const fd = fs.openSync(abs, "r");
-      const head = Buffer.alloc(4);
-      const n = fs.readSync(fd, head, 0, 4, 0);
-      fs.closeSync(fd);
-      enc = unicodeBOM(head.subarray(0, n));
+      buf = fs.readFileSync(abs);
+      enc = unicodeBOM(buf);
+      if (!enc && notUTF8(buf)) enc = "windows-1252";
     } catch { /* let matchFile report it */ }
   }
   if (!enc) {
     const found = obj.matchFile(abs, init().ENC_DEFAULT);
-    return { found, encoding: null, lineMap: () => lineMapForFile(abs, size) };
+    return { found, encoding: null, lineMap: () => (buf ? new LineMap(buf) : lineMapForFile(abs, size)) };
   }
-  buf = fs.readFileSync(abs);
-  const text = decodeUnicode(buf, enc);
+  const text = enc === "windows-1252" ? decodeWindows1252(buf) : decodeUnicode(buf, enc);
   const found = obj.match(text);
   return { found, encoding: enc, lineMap: () => new LineMap(Buffer.from(text, "utf8")) };
 }

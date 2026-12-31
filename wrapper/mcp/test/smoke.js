@@ -120,22 +120,25 @@ async function main() {
     "utf16be.txt": Buffer.concat([Buffer.from([0xfe, 0xff]), Buffer.from(utf16le).swap16()]),
     "utf32le.txt": Buffer.concat([Buffer.from([0xff, 0xfe, 0, 0]), utf32(false)]),
     "utf32be.txt": Buffer.concat([Buffer.from([0, 0, 0xfe, 0xff]), utf32(true)]),
+    // no BOM, not valid UTF-8: read as Windows-1252 (€ = 0x80)
+    "windows1252.txt": Buffer.from(encText.replace("€", "\x80"), "latin1"),
   };
   for (const [name, buf] of Object.entries(encFiles)) fs.writeFileSync(path.join(encDir, name), buf);
 
-  await check("match: files with BOM (UTF-8, UTF-16, UTF-32) give text, line and column", async () => {
+  await check("match: files with BOM (UTF-8, UTF-16, UTF-32) and Windows-1252 give text, line and column", async () => {
     for (const name of Object.keys(encFiles)) {
       const r = await call("scripal_match", { pattern: "matchEnd find( any( int[400,600] 'Maß' ) ); loop", file: path.join(encDir, name) });
       assert.ok(!r.error, `${name}: ${r.text}`);
       assert.deepEqual(r.data.results.map((x) => [x.text, x.line, x.column]),
                        [["500", 1, 7], ["450", 1, 15], ["Maß", 2, 1], ["520", 2, 5]], name);
       assert.equal(r.data.results[0].line_text, "Größe 500 und 450", name);
+      if (name === "windows1252.txt") assert.equal(r.data.encoding, "windows-1252");
     }
   });
 
-  await check("search_files: finds UTF-16 and UTF-32 files (not skipped as binary)", async () => {
+  await check("search_files: finds UTF-16, UTF-32 and Windows-1252 files (not skipped as binary)", async () => {
     const r = await call("scripal_search_files", { directory: encDir, pattern: "matchEnd find( 'Maß' ); loop" });
-    assert.equal(r.data.files_with_matches, 5, r.text);
+    assert.equal(r.data.files_with_matches, 6, r.text);
     assert.equal(r.data.files_skipped, 0);
   });
 

@@ -106,7 +106,7 @@ bool initLibrary(const std::string aConfigPath, int aEncoding) {
 
 
   // character enconding environment and files 
-  // aEncoding overrides config.encoding
+  // aEncoding overrides config.encoding, which is used for ENC_DEFAULT (else the locale's encoding)
   if (aEncoding == ENC_DEFAULT) {
     encoding = config.encoding;
     if (encoding == ENC_DEFAULT)
@@ -114,9 +114,6 @@ bool initLibrary(const std::string aConfigPath, int aEncoding) {
   } else {
     encoding = aEncoding;
   }  
-  if (config.encoding != ENC_DEFAULT) {
-    encoding = config.encoding;
-  };  
 
   // character enconding for logs
   logEncoding = config.logEncoding;

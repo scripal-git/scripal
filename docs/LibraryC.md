@@ -229,7 +229,7 @@ bool getResultSpecs(int aObjID, int aIndex, int* aEncoding, int* aMatchType, int
 // get object result string
 // aObjID               - Scripal object ID
 // aIndex               - result index  
-// aResult, aResultLen  - result
+// aResult, aResultLen  - result in the interface encoding (also for files in other encodings)
 // return     - true if result exists
 // ****************************************************************************
 bool getResultStr(int aObjID, int aIndex, const char** aResult, int* aResultLen);
@@ -247,7 +247,7 @@ bool getResultFileName(int aObjID, int aIndex, const char** aResult, int* aResul
 // get object result tag
 // aObjID               - Scripal object ID
 // aIndex               - result index  
-// aResult, aResultLen  - result
+// aResult, aResultLen  - tag in the interface encoding
 // return     - true if result exists
 // ****************************************************************************
 bool getResultTag(int aObjID, int aIndex, const char** aResult, int* aResultLen);
