@@ -82,6 +82,8 @@ const std::string VERSION  = "1.0.10";
 // '@' as the start of a number range is negative infinity ([@,10], int[@,-1]), in counts still 0
 // a sign at the start of the text belongs to the number: [0,10] no longer finds '5' in '-5' (only embedded may)
 // strict thousands grouping: '1,5' is 1 and 5 (was 15), '150,5' 150 and 5, no '567' from '1,234,567'
+// split/splitFile without a separator in the text: the whole text is one part (was no parts)
+// command line: -s/-r with a file and --outfile no longer overwrite the output file with the summary
 // V_1.0.9
 // splitFile with the same in- and output file returns false (it emptied the file)
 // an attribute without operand ('find( int )') or a number attribute on another operand is a compile error

@@ -1063,6 +1063,35 @@ void unitTestFixes() {
     delete obj;
   }
 
+  // split without a separator in the text: the whole text is one part
+  for (auto &test : std::vector<std::array<std::string, 3>>{
+         {"match find( ',' ); ifMatch end; loop", "abc", "abc"},
+         {"match find( ',' ); ifMatch end; loop", "a,b", "a|b"},
+         {"match find( ',' ); ifMatch end; loop", "", ""}}) {
+    clearError();
+    obj = new TFScripal(test[0]);
+    bool splitResult = obj->split(test[1]);
+    std::string got = joinResults(obj);
+    checkFix("split '" + test[1] + "'", (got == test[2]) && (splitResult == !test[2].empty()), got);
+    delete obj;
+  }
+  {
+    std::error_code ec;
+    std::filesystem::path file = std::filesystem::temp_directory_path(ec) / "scripal-split-nosep.txt";
+    std::filesystem::path out = std::filesystem::temp_directory_path(ec) / "scripal-split-nosep.out";
+    { std::ofstream f(file, std::ios_base::binary); f << "abc def"; }
+    clearError();
+    obj = new TFScripal("match find( ',' ); ifMatch end; loop");
+    bool splitResult = obj->splitFile(file.string(), out.string(), ENC_DEFAULT);
+    std::string written;
+    { std::ifstream in(out, std::ios_base::binary);
+      written.assign((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>()); }
+    checkFix("splitFile without a separator writes the whole file", splitResult && (written == "abc def"), written);
+    delete obj;
+    std::filesystem::remove(file, ec);
+    std::filesystem::remove(out, ec);
+  }
+
   // '@' as the start of a number range has no lower limit, in counts it is 0
   for (auto &test : std::vector<std::pair<std::string, std::string>>{
          {"matchEnd find( [@,10] ); loop", "-5|3|-1000|0.5"}, {"matchEnd find( int[@,-1] ); loop", "-5|-1000"},

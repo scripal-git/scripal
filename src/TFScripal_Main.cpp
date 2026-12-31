@@ -428,7 +428,7 @@ bool TFScripal::replaceFile(const std::string &aFileIn,const std::string &aFileO
 // match object against text and split text, results will hold parts
 // aText  - string 
 // aEncoding - text encoding
-// return - true if at least one result occured
+// return - true if there is at least one part (no separator found: the whole text is one part)
 // ****************************************************************************
 bool TFScripal::split(const std::string &aText, int aEncoding) {
   std::string curText;
@@ -445,11 +445,10 @@ bool TFScripal::split(const std::string &aText, int aEncoding) {
     text.assignString(&aText);
   };
 
-  bool result = process();
-
-  if (!result) {
+  // no separator found: the whole text is one part, stop only on an error
+  if (!process() && (errorMsg != ERR_NONE)) {
     results.clear();
-    return(result);  
+    return(false);  
   }
   
   // positions and result texts are UTF-8: cut the UTF-8 text (curText if converted),
@@ -474,7 +473,7 @@ bool TFScripal::split(const std::string &aText, int aEncoding) {
   }  
   results.encoding = aEncoding;
    
-  return(result);
+  return(!newResults.empty());
 }
 
 // ****************************************************************************
@@ -483,7 +482,7 @@ bool TFScripal::split(const std::string &aText, int aEncoding) {
 // aFileOut      - output file (must be different from input file)
 //                 if empty append "_" to aFileIn  (aFileIn_)
 // aFileEncoding - encoding of file, ENC_DEFAULT if unknown
-// return        - true if at least one result occured
+// return        - true if at least one part was written (no separator found: the whole file is one part)
 // ****************************************************************************
 bool TFScripal::splitFile(const std::string &aFileIn, const std::string &aFileOut, int aFileEncoding) {
   if (trimText(lowerText(aFileIn)) == trimText(lowerText(aFileOut))) {
@@ -494,7 +493,8 @@ bool TFScripal::splitFile(const std::string &aFileIn, const std::string &aFileOu
   
   {
     TFByteOffsets byteOffsets;
-    if (!matchFile(aFileIn, aFileEncoding))   
+    // no separator found: the whole file is one part, stop only on an error
+    if (!matchFile(aFileIn, aFileEncoding) && (errorMsg != ERR_NONE))   
       return(false);
   }
  
@@ -554,7 +554,7 @@ bool TFScripal::splitFile(const std::string &aFileIn, const std::string &aFileOu
     inFile.get(charIn);
   };      
 
-  return(true);
+  return(charWrite);
 }
 
 // ****************************************************************************

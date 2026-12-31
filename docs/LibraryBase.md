@@ -90,12 +90,14 @@ A Scripal object is based on the class TFScripal, the constructors are
 **bool obj.replaceFile(string aFileIn, string aFileOut, string aReplace, int aFileEncoding)**
 
 * match against a text and split the text at the occurrences, the parts are the results<br>
-  returns true if at least one occurrence was found<br>
+  if there is no occurrence, the whole text is one part<br>
+  returns true if there is at least one part (false for an empty text or on an error)<br>
 **bool obj.split(string aText)**
 
 * match against a file, split the text at the occurrences and write the parts, one per line, to a new file aFileOut (empty: aFileIn + '_')<br> 
+  if there is no occurrence, the whole file is one part<br>
   aFileEncoding is the character encoding of the file, set to ENC_DEFAULT to guess the encoding<br>
-  returns true if at least one occurrence was found<br>
+  returns true if at least one part was written (false for an empty file or on an error)<br>
   aFileOut must differ from aFileIn (else false and an error, the file is not changed), the results hold the matches with byte offsets in the file (POS_OFFSET)<br>
 **bool obj.splitFile(string fileIn, string  aFileOut, int aFileEncoding)**
 

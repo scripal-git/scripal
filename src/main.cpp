@@ -99,6 +99,8 @@ std::string replaceStr = "";
 
 // split operation
 bool runSplit = false;
+// replaceFile/splitFile wrote the output file
+bool fileWritten = false;
 
 // if true -> recursive directory search
 bool dirRecursive = false;
@@ -759,6 +761,8 @@ void runArguments() {
     clearError();
     if ((textFile != "") && (textFile != "stdin")) {
     // match against file
+      // replaceFile/splitFile write the output file themselves: the summary goes to stdout
+      fileWritten = runReplace || runSplit;
   
       if (runReplace) {
         obj->replaceFile(textFile, outFile, replaceStr, textEncoding);
@@ -811,7 +815,7 @@ void runArguments() {
  
   // output to stdout or file
   if (outStr.size() != 0) {
-    if (outFile == "")
+    if ((outFile == "") || fileWritten)
       std::cout << outStr;
     else 
       if (!writeToFile(outFile, outStr)) {
