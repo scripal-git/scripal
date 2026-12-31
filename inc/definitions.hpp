@@ -663,6 +663,8 @@ LIB_EXPORT extern std::string ERR_EMPTY_OPERAND        ;
 LIB_EXPORT extern std::string ERR_BROKEN_RANGE         ;
 LIB_EXPORT extern std::string ERR_NUMBER_RANGE         ;
 LIB_EXPORT extern std::string ERR_RANGE_ORDER          ;
+LIB_EXPORT extern std::string ERR_ATTR_NO_OPERAND      ;
+LIB_EXPORT extern std::string ERR_ATTR_NUMBER          ;
 LIB_EXPORT extern std::string ERR_OPD_TYPE             ;
 LIB_EXPORT extern std::string ERR_INVALID_CODE         ;
 LIB_EXPORT extern std::string ERR_UNKNOWN_IDENTIFIER   ;

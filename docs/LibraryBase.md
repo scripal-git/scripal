@@ -72,6 +72,7 @@ A Scripal object is based on class TFScripal, constructors are
 * match object against file<br>
   return true if at least one occurence was found<br>
   aFileEncoding is the character encoding of the file, set to ENC_DEFAULT to guess the encoding<br>
+  ENC_DEFAULT detects a byte order mark (UTF-8, UTF-16 and UTF-32, little and big endian, since version 1.0.9), files without one are read in the default encoding<br>
 **bool obj.matchFile(string aFile, int aFileEncoding)**
 
 * replace all matched occurences with given string aReplace<br>
@@ -81,6 +82,7 @@ A Scripal object is based on class TFScripal, constructors are
 * replace all occurences with given string aReplace in aFileIn and write into new file<br>
   aFileEncoding is the character encoding of the file, set to ENC_DEFAULT to guess the encoding<br>
   return true if at least one occurence was found<br>
+  aFileOut must differ from aFileIn, the results hold the matches with byte offsets in the file (POS_OFFSET)<br>
 **bool obj.replaceFile(string aFileIn, string aFileOut, string aReplace, int aFileEncoding)**
 
 * match against text and split text at given occurences<br>
@@ -90,6 +92,7 @@ A Scripal object is based on class TFScripal, constructors are
 * match against file and split text at given occurences, write to new file aFileOut<br> 
   aFileEncoding is the character encoding of the file, set to ENC_DEFAULT to guess the encoding<br>
   return true if at least one occurence was found<br>
+  aFileOut must differ from aFileIn (else false and an error, the file is not changed), the results hold the matches with byte offsets in the file (POS_OFFSET)<br>
 **bool obj.splitFile(string fileIn, string  aFileOut, int aFileEncoding)**
 
 * search in many files / directories and collect results<br> 

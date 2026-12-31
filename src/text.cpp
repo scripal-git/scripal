@@ -1012,7 +1012,8 @@ std::size_t findEOS(TFAccess &aText, std::size_t aIndex) {
 // return   - index (nPos if no BOM)
 // ***************************************************************************
 std::size_t findBOMark(TFAccess &aText, std::size_t aIndex) {
-  if (aIndex <= aText.size() - 3) {
+  // size() - 3 would wrap around for texts shorter than 3 bytes
+  if ((aText.size() >= 3) && (aIndex <= aText.size() - 3)) {
     if (((unsigned char)aText.get(aIndex) == 0xEF) && ((unsigned char)aText.get(aIndex + 1) == 0xBB) &&  ((unsigned char)aText.get(aIndex + 2) == 0xBF))
       return(aIndex + 2);
   };
@@ -1026,24 +1027,27 @@ std::size_t findBOMark(TFAccess &aText, std::size_t aIndex) {
 // return   - ENC_XX
 // ***************************************************************************
 std::size_t getBOMEncoding(TFAccess &aText, std::size_t aIndex) {
-  std::size_t bomEnd = findBOMark(aText, aIndex);
-  if (bomEnd == nPos)
-    return(ENC_DEFAULT);
-  if (bomEnd - aIndex >= 4) {  
-    if (((unsigned char)aText.get(aIndex) == 0x00) && ((unsigned char)aText.get(aIndex + 1) == 0x00) && ((unsigned char)aText.get(aIndex + 2) == 0xFE) && ((unsigned char)aText.get(aIndex + 3) == 0xFF))
+  // the BOMs are checked directly: findBOMark only knows the UTF-8 BOM, so asking it first
+  // never detected UTF-16 or UTF-32
+  std::size_t avail = (aIndex < aText.size()) ? aText.size() - aIndex : 0;
+  auto byteAt = [&](std::size_t aOffset) { return((unsigned char)aText.get(aIndex + aOffset)); };
+
+  // UTF-32 first: the UTF-32LE BOM FF FE 00 00 starts like the UTF-16LE BOM FF FE
+  if (avail >= 4) {
+    if ((byteAt(0) == 0x00) && (byteAt(1) == 0x00) && (byteAt(2) == 0xFE) && (byteAt(3) == 0xFF))
       return(ENC_UTF32B);
-    if (((unsigned char)aText.get(aIndex) == 0xFF) && ((unsigned char)aText.get(aIndex + 1) == 0xFE))
+    if ((byteAt(0) == 0xFF) && (byteAt(1) == 0xFE) && (byteAt(2) == 0x00) && (byteAt(3) == 0x00))
       return(ENC_UTF32L);
   };
-  if (bomEnd - aIndex >= 2) {  
-    if (((unsigned char)aText.get(aIndex) == 0xFE) && ((unsigned char)aText.get(aIndex + 1) == 0xFF))
-      return(ENC_UTF16B);
-    if (((unsigned char)aText.get(aIndex) == 0xFF) && ((unsigned char)aText.get(aIndex + 1) == 0xFE))
-      return(ENC_UTF16L);
-  };
-  if (bomEnd - aIndex >= 1) {  
-    if (((unsigned char)aText.get(aIndex) == 0xEF) && ((unsigned char)aText.get(aIndex + 1) == 0xBB) &&  ((unsigned char)aText.get(aIndex + 2) == 0xBF))
+  if (avail >= 3) {
+    if ((byteAt(0) == 0xEF) && (byteAt(1) == 0xBB) && (byteAt(2) == 0xBF))
       return(ENC_UTF8);
+  };
+  if (avail >= 2) {
+    if ((byteAt(0) == 0xFE) && (byteAt(1) == 0xFF))
+      return(ENC_UTF16B);
+    if ((byteAt(0) == 0xFF) && (byteAt(1) == 0xFE))
+      return(ENC_UTF16L);
   };
 
   return(ENC_DEFAULT);

@@ -118,7 +118,9 @@ function checkPath(p, kind) {
 class LineMap {
   constructor(buf) {
     this.buf = buf;
-    this.starts = [0];
+    // a UTF-8 BOM is part of the byte offsets but not a character of line 1
+    const bom = buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf;
+    this.starts = [bom ? 3 : 0];
     for (let i = 0; i < buf.length; i++) if (buf[i] === 0x0a) this.starts.push(i + 1);
   }
 
@@ -151,6 +153,52 @@ class LineMap {
 function lineMapForFile(abs, size) {
   if (size > MAX_TEXT_BYTES) return null;
   try { return new LineMap(fs.readFileSync(abs)); } catch { return null; }
+}
+
+// UTF-16/32 BOM at the start of a file -> encoding name, else null
+function unicodeBOM(buf) {
+  if (buf.length >= 4 && buf[0] === 0x00 && buf[1] === 0x00 && buf[2] === 0xfe && buf[3] === 0xff) return "utf-32be";
+  if (buf.length >= 4 && buf[0] === 0xff && buf[1] === 0xfe && buf[2] === 0x00 && buf[3] === 0x00) return "utf-32le";
+  if (buf.length >= 2 && buf[0] === 0xfe && buf[1] === 0xff) return "utf-16be";
+  if (buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe) return "utf-16le";
+  return null;
+}
+
+function decodeUnicode(buf, enc) {
+  if (enc === "utf-16le") return buf.subarray(2).toString("utf16le");
+  if (enc === "utf-16be") return Buffer.from(buf.subarray(2)).swap16().toString("utf16le");
+  const be = enc === "utf-32be";
+  let out = "";
+  for (let i = 4; i + 4 <= buf.length; i += 4) {
+    const cp = be ? buf.readUInt32BE(i) : buf.readUInt32LE(i);
+    out += cp <= 0x10ffff && (cp < 0xd800 || cp > 0xdfff) ? String.fromCodePoint(cp) : "\ufffd";
+  }
+  if (buf.length % 4 !== 0) out += "\ufffd";
+  return out;
+}
+
+// Match a file. UTF-16/32 files (BOM) are decoded here and matched as text: the library would return
+// the results in the file's encoding without UTF-8 positions, so texts and line numbers would be lost.
+// For those files the byte ranges refer to the decoded text in UTF-8, reported as 'encoding'.
+function matchFileWith(obj, abs, size) {
+  let enc = null, buf = null;
+  if (size <= MAX_TEXT_BYTES) {
+    try {
+      const fd = fs.openSync(abs, "r");
+      const head = Buffer.alloc(4);
+      const n = fs.readSync(fd, head, 0, 4, 0);
+      fs.closeSync(fd);
+      enc = unicodeBOM(head.subarray(0, n));
+    } catch { /* let matchFile report it */ }
+  }
+  if (!enc) {
+    const found = obj.matchFile(abs, init().ENC_DEFAULT);
+    return { found, encoding: null, lineMap: () => lineMapForFile(abs, size) };
+  }
+  buf = fs.readFileSync(abs);
+  const text = decodeUnicode(buf, enc);
+  const found = obj.match(text);
+  return { found, encoding: enc, lineMap: () => new LineMap(Buffer.from(text, "utf8")) };
 }
 
 // ---------------------------------------------------------------------------
@@ -231,8 +279,10 @@ function textBuffer(text) {
 function runOn(obj, { text, file, maxResults, withRating }) {
   if (file !== undefined) {
     const { abs, size } = checkPath(file, "file");
-    obj.matchFile(abs, init().ENC_DEFAULT);
-    return collect(obj, { lineMap: lineMapForFile(abs, size), maxResults, withRating, withLineText: true });
+    const m = matchFileWith(obj, abs, size);
+    const res = collect(obj, { lineMap: m.lineMap(), maxResults, withRating, withLineText: true });
+    if (m.encoding) res.encoding = m.encoding;
+    return res;
   }
   const buf = textBuffer(text);
   obj.match(text);
@@ -338,7 +388,7 @@ function isProbablyBinary(f) {
     fd = fs.openSync(f, "r");
     const buf = Buffer.alloc(8192);
     const n = fs.readSync(fd, buf, 0, buf.length, 0);
-    if (n >= 2 && ((buf[0] === 0xff && buf[1] === 0xfe) || (buf[0] === 0xfe && buf[1] === 0xff))) return false;
+    if (unicodeBOM(buf.subarray(0, n))) return false;
     return buf.subarray(0, n).includes(0);
   } catch {
     return true;
@@ -373,9 +423,11 @@ function searchFiles({ pattern, similarTo, minSimilarity = 0.7, directory, exten
       try { st = fs.statSync(f); } catch { skipped++; continue; }
       if (st.size > maxFileBytes || isProbablyBinary(f)) { skipped++; continue; }
       scanned++;
+      let m;
       try {
         lib.clearErr();
-        if (!obj.matchFile(f, lib.ENC_DEFAULT)) continue;
+        m = matchFileWith(obj, f, st.size);
+        if (!m.found) continue;
       } catch {
         lib.clearErr();
         skipped++;
@@ -383,12 +435,12 @@ function searchFiles({ pattern, similarTo, minSimilarity = 0.7, directory, exten
       }
       const room = Math.max(0, maxResults - results.length);
       const res = collect(obj, {
-        lineMap: room > 0 ? lineMapForFile(f, st.size) : null,
+        lineMap: room > 0 ? m.lineMap() : null,
         maxResults: room, withRating: kind === "nearest", withLineText: true, fileName: f,
       });
       if (res.total === 0) continue;
       total += res.total;
-      files.push({ file: f, matches: res.total });
+      files.push(m.encoding ? { file: f, matches: res.total, encoding: m.encoding } : { file: f, matches: res.total });
       results.push(...res.results);
     }
     lib.clearLogBuf();
@@ -404,11 +456,31 @@ function searchFiles({ pattern, similarTo, minSimilarity = 0.7, directory, exten
   });
 }
 
+// a finite JS number as decimal digits without exponent: 1e21 -> "1000000000000000000000", 1e-7 -> "0.0000001"
+function plainNumber(v) {
+  if (!Number.isFinite(v)) throw new InputError(`'${v}' is not a valid number`);
+  const s = String(v);
+  if (!/e/i.test(s)) return s;
+  const [mant, expPart] = s.toLowerCase().split("e");
+  const exp = Number(expPart);
+  const neg = mant.startsWith("-");
+  const [intPart, frac = ""] = mant.replace("-", "").split(".");
+  const digits = intPart + frac;
+  const point = intPart.length + exp;      // position of the decimal point in digits
+  let out;
+  if (point <= 0) out = "0." + "0".repeat(-point) + digits;
+  else if (point >= digits.length) out = digits + "0".repeat(point - digits.length);
+  else out = digits.slice(0, point) + "." + digits.slice(point);
+  out = out.replace(/^0+(?=\d)/, "");
+  return (neg ? "-" : "") + out;
+}
+
 // Build a pattern that finds numbers without the caller knowing Scripal syntax.
 function numberPattern({ min, max, kind = "any", embedded = false }) {
   const fmt = (v) => {
     if (v === undefined || v === null || v === "") return undefined;
-    const s = String(v).trim();
+    // JSON numbers like 1e21 or 1e-7 stringify with an exponent, Scripal needs plain digits
+    const s = typeof v === "number" ? plainNumber(v) : String(v).trim();
     const ok = kind === "hex" ? /^-?[0-9a-fA-F]+$/ : kind === "oct" ? /^-?[0-7]+$/ : kind === "bin" ? /^-?[01]+$/ : /^-?\d+(\.\d+)?$/;
     if (!ok.test(s)) throw new InputError(`'${s}' is not a valid ${kind === "any" ? "decimal" : kind} number`);
     if (kind === "int" && s.includes(".")) throw new InputError(`'${s}' is not an integer`);

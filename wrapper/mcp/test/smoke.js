@@ -103,6 +103,53 @@ async function main() {
     assert.ok((await call("scripal_find_numbers", { text: "1", file: "x" })).error);
   });
 
+  // the same text as UTF-8 with BOM, UTF-16 LE/BE and UTF-32 LE/BE, each with its BOM
+  const encDir = path.join(tmp, "..", path.basename(tmp) + "-enc");
+  fs.mkdirSync(encDir);
+  const encText = "Größe 500 und 450\nMaß 520 €\n";
+  const utf16le = Buffer.from(encText, "utf16le");
+  const utf32 = (be) => {
+    const cps = [...encText].map((c) => c.codePointAt(0));
+    const b = Buffer.alloc(cps.length * 4);
+    cps.forEach((cp, i) => (be ? b.writeUInt32BE(cp, i * 4) : b.writeUInt32LE(cp, i * 4)));
+    return b;
+  };
+  const encFiles = {
+    "utf8bom.txt": Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(encText)]),
+    "utf16le.txt": Buffer.concat([Buffer.from([0xff, 0xfe]), utf16le]),
+    "utf16be.txt": Buffer.concat([Buffer.from([0xfe, 0xff]), Buffer.from(utf16le).swap16()]),
+    "utf32le.txt": Buffer.concat([Buffer.from([0xff, 0xfe, 0, 0]), utf32(false)]),
+    "utf32be.txt": Buffer.concat([Buffer.from([0, 0, 0xfe, 0xff]), utf32(true)]),
+  };
+  for (const [name, buf] of Object.entries(encFiles)) fs.writeFileSync(path.join(encDir, name), buf);
+
+  await check("match: files with BOM (UTF-8, UTF-16, UTF-32) give text, line and column", async () => {
+    for (const name of Object.keys(encFiles)) {
+      const r = await call("scripal_match", { pattern: "matchEnd find( any( int[400,600] 'Maß' ) ); loop", file: path.join(encDir, name) });
+      assert.ok(!r.error, `${name}: ${r.text}`);
+      assert.deepEqual(r.data.results.map((x) => [x.text, x.line, x.column]),
+                       [["500", 1, 7], ["450", 1, 15], ["Maß", 2, 1], ["520", 2, 5]], name);
+      assert.equal(r.data.results[0].line_text, "Größe 500 und 450", name);
+    }
+  });
+
+  await check("search_files: finds UTF-16 and UTF-32 files (not skipped as binary)", async () => {
+    const r = await call("scripal_search_files", { directory: encDir, pattern: "matchEnd find( 'Maß' ); loop" });
+    assert.equal(r.data.files_with_matches, 5, r.text);
+    assert.equal(r.data.files_skipped, 0);
+  });
+
+  await check("find_numbers: bounds that JSON writes with an exponent (1e-7, 1e21)", async () => {
+    const r = await call("scripal_find_numbers", { text: "0.00000005 0.5 7 5000000000000000000000", min: 1e-7, max: 1e21 });
+    assert.ok(!r.error, r.text);
+    assert.deepEqual(texts(r.data), ["0.5", "7"]);
+  });
+
+  await check("match: an attribute without operand is a pattern error", async () => {
+    const r = await call("scripal_match", { pattern: "matchEnd find( int ); loop", text: "7" });
+    assert.ok(r.error && /attribute without operand/.test(r.text), r.text);
+  });
+
   await check("match: file input with line_text and unicode columns", async () => {
     const r = await call("scripal_match", { pattern: "matchEnd find( int[900,2000] ); loop", file: path.join(tmp, "sub", "c.md") });
     assert.deepEqual(texts(r.data), ["999", "1400"]);
@@ -243,6 +290,7 @@ async function main() {
 
   await client.close();
   fs.rmSync(tmp, { recursive: true, force: true });
+  fs.rmSync(encDir, { recursive: true, force: true });
   console.log(`\n${passed} passed${process.exitCode ? ", some FAILED" : ""}`);
 }
 

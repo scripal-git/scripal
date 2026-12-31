@@ -68,12 +68,16 @@ isInline int getCPSizeUTF16B(const std::string &aText, const std::size_t aIndex)
   if (nBytes <= 0) return(0); else return(nBytes);
 }
 
+// a truncated last code point (text size not a multiple of 4) gives the remaining bytes,
+// so the 4 byte read below never goes past the end of the text
 isInline int getCPSizeUTF32L(const std::string &aText, const std::size_t aIndex) {
-  return(4);
+  if (aIndex >= aText.size()) return(0);
+  return((aIndex + 4 <= aText.size()) ? 4 : (int)(aText.size() - aIndex));
 }
 
 isInline int getCPSizeUTF32B(const std::string &aText, const std::size_t aIndex) {
-  return(4);
+  if (aIndex >= aText.size()) return(0);
+  return((aIndex + 4 <= aText.size()) ? 4 : (int)(aText.size() - aIndex));
 }
 
 isInline int getCPSizeASCII(const std::string &aText, const std::size_t aIndex) {
@@ -387,8 +391,10 @@ isInline int getCPUTF32L(const std::string &aText, const std::size_t aIndex, cha
   int nBytes;
 
   nBytes = getCPSizeUTF32L(aText, aIndex);
-  if (nBytes != 0) {
+  if (nBytes == 4) {
     aCodePoint = getCPUTF32L(aText, aIndex);
+  } else if (nBytes > 0) {
+    aCodePoint = 0xFFFD;      // truncated code point -> replacement character
 	} 
   return(nBytes);
 }
@@ -397,8 +403,10 @@ isInline int getCPUTF32B(const std::string &aText, const std::size_t aIndex, cha
   int nBytes;
 
   nBytes = getCPSizeUTF32B(aText, aIndex);
-  if (nBytes != 0) {
+  if (nBytes == 4) {
     aCodePoint = getCPUTF32B(aText, aIndex);
+  } else if (nBytes > 0) {
+    aCodePoint = 0xFFFD;      // truncated code point -> replacement character
 	} 
   return(nBytes);
 }
@@ -714,7 +722,9 @@ isInline std::string toStringUTF32L(char32_t aCodePoint) {
 
 isInline std::string toStringUTF32B(char32_t aCodePoint) {
   std::string result((size_t)4, 0);
-  if (isBigEndian)
+  // big-endian output: swap on little-endian machines (was swapped on big-endian ones, so
+  // UTF-32BE was written little-endian)
+  if (!isBigEndian)
     swapBytes(aCodePoint);
 
   memcpy((unsigned char*)result.c_str(), &aCodePoint, 4); 

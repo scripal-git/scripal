@@ -458,6 +458,26 @@ void TFCompile::closeOperand() {
 
   // ******************** 
   // integrity check  
+
+  // an attribute needs an operand: 'find( int )' would silently match nothing
+  bool anyAttr = false;
+  for (int i = 0; i < _SP_ATTR_END; ++i)
+    anyAttr = anyAttr || curOpd->attrs[i];
+  if (anyAttr && (curOpd->codeID == SP_OPD_NULL) && (curOpd->opdtype == SP_OPD_NULL)) {
+    setError(ERR_ATTR_NO_OPERAND, posStart, source);
+    throw(std::runtime_error(ERR_FATAL));
+  }
+  // number attributes are only evaluated for numbers and isNumber (hex, oct and bin also for digit),
+  // 'int 'abc'' would ignore them
+  bool isNumber = (curOpd->opdtype == SP_OPD_NUMBER) || (curOpd->opdtype == SP_OPD_RANGE) ||
+                  ((curOpd->opdtype == SP_OPD_LOGICAL) && (curOpd->codeID == SP_LOGIC_ISNUMBER));
+  bool isDigitOpd = (curOpd->opdtype == SP_OPD_BLOCK) && (curOpd->codeID == SP_BLOCK_DIGIT);
+  if (((curOpd->attrs[SP_ATTR_INT] || curOpd->attrs[SP_ATTR_EMBEDDED]) && !isNumber) ||
+      ((curOpd->attrs[SP_ATTR_HEX] || curOpd->attrs[SP_ATTR_OCT] || curOpd->attrs[SP_ATTR_BIN]) && !isNumber && !isDigitOpd)) {
+    setError(ERR_ATTR_NUMBER, posStart, source);
+    throw(std::runtime_error(ERR_FATAL));
+  }
+
   if (curOpd->opdtype == SP_OPD_LOGICAL) {
     if (curOpd->codeID == SP_LOGIC_REPEAT) {
       // if no range given for repeat operand -> set default [0, INFINITE]

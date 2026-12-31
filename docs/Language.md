@@ -275,6 +275,9 @@ expand result region
 
 attributes further specify the behaviour of operands 
 
+An attribute needs an operand after it: 'find( int )' is a compile error ("attribute without operand"), write 'find( int[0,@] )'.
+int and embedded apply to numbers, number ranges and isNumber, hex, oct and bin also to digit; on any other operand they are a compile error (since version 1.0.9).
+
 - <b>~</b>                               : ignore case<br>(use for text matching only)
   <pre>example: match (~'dog')</pre> 
   will match 'dog' case insensitive, 'Dog' will match as well  

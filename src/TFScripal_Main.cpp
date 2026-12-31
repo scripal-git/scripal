@@ -158,6 +158,8 @@ bool TFScripal::match(const std::string &aText, int aEncoding) {
 
   if (aEncoding != ENC_UTF8)  
     encodeResults(aText, curText, *this, aEncoding);
+  else
+    results.encoding = ENC_UTF8;    // not reset by results.init, may hold the encoding of a former match
 
   return(result);
 }
@@ -214,8 +216,11 @@ bool TFScripal::matchFile(const std::string &aFile, int aFileEncoding) {
     // find according to Scripal source
     result = process();
   
+  // positions refer to the converted file content (textSource), not to the Scripal source
   if (aFileEncoding != ENC_UTF8)  
-    encodeResults(fileContent, source, *this, aFileEncoding);
+    encodeResults(fileContent, textSource, *this, aFileEncoding);
+  else
+    results.encoding = ENC_UTF8;    // not reset by results.init, may hold the encoding of a former match
   
   return(result);
 }
@@ -253,23 +258,44 @@ bool TFScripal::replace(const std::string &aText, const std::string &aReplace, i
   if (!result)
     return(false);
  
+  // positions and result texts are UTF-8: replace in the UTF-8 text (curText if converted),
+  // with the replacement in UTF-8 too, and convert the result back at the end
+  const std::string &utf8Text = (aEncoding != ENC_UTF8) ? curText : aText;
+  const std::string utf8Replace = (aEncoding != ENC_UTF8) ? encToUtf8((std::string_view)aReplace, aEncoding) : aReplace;
+
   // make last result become text to modify 
-  results.push_back("", aText, {nPos, nPos}, 0, "");
+  results.push_back("", utf8Text, {nPos, nPos}, 0, "");
 
   int offset = 0;
   int diff = 0;
 
   for (std::size_t i = 0; i < results.size() - 1; ++i) {
-    diff = (int)(aReplace.size() - results.text[i].size());
-    if ((results.text[i].size() != 0) || ((results.text[i].size() == 0) && (config.useEmpty)))
-      results.text.back().replace((int)results.positions[i][0] + offset, results.text[i].size(), aReplace);
-    offset += diff;
+    diff = (int)(utf8Replace.size() - results.text[i].size());
+    if ((results.text[i].size() != 0) || ((results.text[i].size() == 0) && (config.useEmpty))) {
+      results.text.back().replace((int)results.positions[i][0] + offset, results.text[i].size(), utf8Replace);
+      offset += diff;     // only a replacement shifts the following positions
+    }
   }
   if (results.size() > 1)
     results.erase(0, results.size() - 1);
 
+  if (aEncoding != ENC_UTF8)
+    results.text.back() = utf8ToEnc(results.text.back(), aEncoding);
+  results.encoding = aEncoding;
+
   return(true);
 }
+
+// ****************************************************************************
+// set position type POS_OFFSET while a file is matched for replaceFile / splitFile:
+// they copy the file byte by byte and need byte offsets in the file's own encoding,
+// POS_UTF8 gives NaN for other encodings and POS_COUNT character counts
+// ****************************************************************************
+struct TFByteOffsets {
+  int saved;
+  TFByteOffsets() : saved(config.positionType) { config.positionType = POS_OFFSET; }
+  ~TFByteOffsets() { config.positionType = saved; }
+};
 
 // ****************************************************************************
 // match object against file and replace occurences with given string 
@@ -292,9 +318,12 @@ bool TFScripal::replaceFile(const std::string &aFileIn,const std::string &aFileO
   if (fileOut == "")
     fileOut = aFileIn + "_";
   
-  if (!matchFile(aFileIn, aFileEncoding)) {
-    return(false);
-  }  
+  {
+    TFByteOffsets byteOffsets;
+    if (!matchFile(aFileIn, aFileEncoding)) {
+      return(false);
+    }
+  }
   
   // replacement must be same encoding as file, detected in matchFile()
   std::string replace;
@@ -373,23 +402,27 @@ bool TFScripal::split(const std::string &aText, int aEncoding) {
     return(result);  
   }
   
+  // positions and result texts are UTF-8: cut the UTF-8 text (curText if converted),
+  // the parts are converted back to the text's encoding below
+  const std::string &utf8Text = (aEncoding != ENC_UTF8) ? curText : aText;
   int offset = 0;
   int len = 0;
 
   for (std::size_t i = 0; i < results.size(); ++i) {
     len = (int)results.positions[i][0] - offset;
-    curResult = aText.substr(offset, len);
+    curResult = utf8Text.substr(offset, len);
     offset = (int)(results.positions[i][0] + results.text[i].size());
     if ((curResult.size() > 0) || ((curResult.size() == 0) && (config.useEmpty)))
       newResults.push_back(curResult);
   }
-  if ((offset < (int)aText.size()) || ((offset >= (int)aText.size()) && (config.useEmpty)))
-    newResults.push_back(aText.substr(offset, nPos) );
+  if ((offset < (int)utf8Text.size()) || ((offset >= (int)utf8Text.size()) && (config.useEmpty)))
+    newResults.push_back(utf8Text.substr(offset, nPos) );
 
   results.clear();
   for (auto value: newResults) {
-    results.push_back("", value, {nPos,nPos}, 0, "");
+    results.push_back("", (aEncoding != ENC_UTF8) ? utf8ToEnc(value, aEncoding) : value, {nPos,nPos}, 0, "");
   }  
+  results.encoding = aEncoding;
    
   return(result);
 }
@@ -404,11 +437,16 @@ bool TFScripal::split(const std::string &aText, int aEncoding) {
 // ****************************************************************************
 bool TFScripal::splitFile(const std::string &aFileIn, const std::string &aFileOut, int aFileEncoding) {
   if (trimText(lowerText(aFileIn)) == trimText(lowerText(aFileOut))) {
+    // stop here: opening the output file below would empty the input file
     setError(ERR_FILE + ", in- and out file must differ"); 
+    return(false);
   };
   
-  if (!matchFile(aFileIn, aFileEncoding))   
-   return(false);
+  {
+    TFByteOffsets byteOffsets;
+    if (!matchFile(aFileIn, aFileEncoding))   
+      return(false);
+  }
  
   std::string fileOut = aFileOut;
   if (fileOut == "")
@@ -430,6 +468,14 @@ bool TFScripal::splitFile(const std::string &aFileIn, const std::string &aFileOu
     return(false);
   }
   
+  #ifdef WINDOWS
+    std::string lineBreak = ctrlCR + ctrlNL;
+  #else
+    std::string lineBreak = ctrlNL;
+  #endif
+  if (results.encoding != ENC_UTF8)
+    lineBreak = utf8ToEnc(lineBreak, results.encoding);
+
   bool charWrite = false;
   char charIn;
   inFile.get(charIn);
@@ -442,16 +488,11 @@ bool TFScripal::splitFile(const std::string &aFileIn, const std::string &aFileOu
 
     if (posMatch) {
       if (charWrite) {    
-        #ifdef LINUX
-          outFile.write(ctrlNL.c_str(), ctrlNL.size());
-        #endif  
-        #ifdef WINDOWS
-          outFile.write(ctrlCR.c_str(), ctrlCR.size());
-          outFile.write(ctrlNL.c_str(), ctrlNL.size());
-        #endif  
+        // line break in the file's encoding
+        outFile.write(lineBreak.c_str(), lineBreak.size());
       };  
-      // set to end of search region
-      offsetIn = results.positions[index][0] + results.text[index].size();    
+      // set to end of search region (byte offset of the last matched byte + 1)
+      offsetIn = results.positions[index][1] + 1;    
       inFile.seekg(offsetIn);
       ++index;
     } else { 

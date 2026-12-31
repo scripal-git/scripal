@@ -793,7 +793,7 @@ void unitTestFileReplace() {
 };
 
 // ****************************************************************************
-// regression tests for the fixes in version 1.0.6, prints PASS/FAIL per check
+// regression tests for the fixes in versions 1.0.6 and 1.0.9, prints PASS/FAIL per check
 // ****************************************************************************
 static int fixFailures = 0;
 
@@ -897,6 +897,96 @@ void unitTestFixes() {
       ++tmpLeft;
   }
   checkFix("no temporary scripal-*.tmp files left", tmpLeft == 0, std::to_string(tmpLeft));
+
+  // ---- fixes in version 1.0.9 ----
+
+  // an attribute without operand, or a number attribute on another operand, is a compile error
+  for (auto &test : std::vector<std::pair<std::string, std::string>>{
+         {"matchEnd find( int ); loop", ERR_ATTR_NO_OPERAND}, {"matchEnd find( ~ ); loop", ERR_ATTR_NO_OPERAND},
+         {"matchEnd find( embedded ); loop", ERR_ATTR_NO_OPERAND}, {"matchEnd find( int 'abc' ); loop", ERR_ATTR_NUMBER},
+         {"matchEnd find( int blank ); loop", ERR_ATTR_NUMBER}, {"matchEnd find( int int[1,9] ); loop", ERR_NONE},
+         {"matchEnd find( hex digit ); loop", ERR_NONE}, {"match hex isNumber(repeat[1,@](char))", ERR_NONE},
+         {"matchEnd find( embedded hex[10,ff] ); loop", ERR_NONE}}) {
+    clearError();
+    obj = new TFScripal(test.first);
+    checkFix("compile '" + test.first + "' -> " + (test.second == ERR_NONE ? "ok" : test.second), errorMsg == test.second, errorMsg);
+    delete obj;
+  }
+  clearError();
+
+  // UTF-32BE is written big-endian, a truncated UTF-32 text is read without overrun
+  std::string be32 = utf8ToEnc("G\xc3\xb6", ENC_UTF32B);
+  checkFix("UTF-32BE output is big-endian", be32 == std::string("\0\0\0G\0\0\0\xf6", 8), std::to_string(be32.size()));
+  checkFix("UTF-32 round trip", encToUtf8(be32, ENC_UTF32B) == "G\xc3\xb6", encToUtf8(be32, ENC_UTF32B));
+  checkFix("truncated UTF-32 gives U+FFFD", encToUtf8(std::string("G\0\0\0\x41", 5), ENC_UTF32L) == "G\xef\xbf\xbd",
+           encToUtf8(std::string("G\0\0\0\x41", 5), ENC_UTF32L));
+
+  // files with a UTF-16/32 BOM are detected, replaceFile and splitFile work in the file's encoding
+  const std::string fileText = "Gr\xc3\xb6\xc3\x9f" "e 500 und 450, Ma\xc3\x9f 999";     // UTF-8: Größe 500 und 450, Maß 999
+  const std::string replaced = "Gr\xc3\xb6\xc3\x9f" "e # und #, Ma\xc3\x9f 999";
+  struct BomCase { std::string name; int enc; std::string bom; };
+  for (auto &bc : std::vector<BomCase>{{"UTF-8", ENC_UTF8, "\xef\xbb\xbf"}, {"UTF-16LE", ENC_UTF16L, "\xff\xfe"},
+                                       {"UTF-16BE", ENC_UTF16B, "\xfe\xff"}, {"UTF-32LE", ENC_UTF32L, std::string("\xff\xfe\0\0", 4)},
+                                       {"UTF-32BE", ENC_UTF32B, std::string("\0\0\xfe\xff", 4)}}) {
+    std::filesystem::path file = base / ("bom-" + bc.name + ".txt");
+    std::filesystem::path out = base / ("bom-" + bc.name + ".out");
+    { std::ofstream f(file, std::ios_base::binary); f << bc.bom << utf8ToEnc(fileText, bc.enc); }
+    clearError();
+    obj = new TFScripal("matchEnd find( int[400,600] ); loop");
+    obj->matchFile(file.string(), ENC_DEFAULT);
+    std::string got = (obj->results.size() > 0) ? encToUtf8(obj->results.text[0], bc.enc) : "";
+    checkFix("BOM " + bc.name + " detected", (obj->results.encoding == bc.enc) && (obj->results.size() == 2) && (got == "500"),
+             std::to_string(obj->results.encoding) + " " + std::to_string(obj->results.size()) + " " + got);
+    obj->replaceFile(file.string(), out.string(), "#", ENC_DEFAULT);
+    std::ifstream in(out, std::ios_base::binary);
+    std::string written((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    std::string expected = bc.bom + utf8ToEnc(replaced, bc.enc);
+    checkFix("replaceFile " + bc.name, written == expected, encToUtf8(written.substr(std::min(written.size(), bc.bom.size())), bc.enc));
+    delete obj;
+  }
+  clearError();
+
+  // replaceFile with an explicit legacy encoding (positions were NaN, nothing was replaced)
+  {
+    std::filesystem::path file = base / "latin1.txt";
+    std::filesystem::path out = base / "latin1.out";
+    { std::ofstream f(file, std::ios_base::binary); f << utf8ToEnc(fileText, ENC_LATIN1); }
+    obj = new TFScripal("matchEnd find( int[400,600] ); loop");
+    obj->replaceFile(file.string(), out.string(), "#", ENC_LATIN1);
+    std::ifstream in(out, std::ios_base::binary);
+    std::string written((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    checkFix("replaceFile Latin-1", written == utf8ToEnc(replaced, ENC_LATIN1), encToUtf8(written, ENC_LATIN1));
+    delete obj;
+
+    // splitFile with the same in- and output file must not empty the file
+    clearError();
+    obj = new TFScripal("match find( ',' ); ifMatch end; loop");
+    bool splitResult = obj->splitFile(file.string(), file.string(), ENC_LATIN1);
+    std::ifstream in2(file, std::ios_base::binary);
+    std::string after((std::istreambuf_iterator<char>(in2)), std::istreambuf_iterator<char>());
+    checkFix("splitFile refuses the same in- and output file", !splitResult && (after == utf8ToEnc(fileText, ENC_LATIN1)),
+             std::to_string(after.size()) + " bytes left");
+    delete obj;
+    clearError();
+  }
+
+  // replace and split of text in a legacy encoding (were cut with UTF-8 positions)
+  {
+    std::string latin = utf8ToEnc(fileText, ENC_LATIN1);
+    obj = new TFScripal("matchEnd find( int[400,600] ); loop");
+    obj->replace(latin, "#", ENC_LATIN1);
+    std::string got = (obj->results.size() > 0) ? encToUtf8(obj->results.text[0], ENC_LATIN1) : "";
+    checkFix("replace Latin-1 text", got == replaced, got);
+    delete obj;
+    obj = new TFScripal("match find( any(',' ' und ') ); ifMatch end; loop");
+    obj->split(latin, ENC_LATIN1);
+    got = "";
+    for (std::size_t i = 0; i < obj->results.size(); ++i)
+      got += (i > 0 ? "|" : "") + encToUtf8(obj->results.text[i], ENC_LATIN1);
+    checkFix("split Latin-1 text", got == "Gr\xc3\xb6\xc3\x9f" "e 500|450| Ma\xc3\x9f 999", got);
+    delete obj;
+    clearError();
+  }
 
   std::filesystem::remove_all(base, ec);
   output(fixFailures == 0 ? "\nall fix checks passed\n" : "\n" + std::to_string(fixFailures) + " fix check(s) FAILED\n");
