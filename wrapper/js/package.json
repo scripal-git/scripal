@@ -1,6 +1,6 @@
 {
   "name": "scripal",
-  "version": "1.0.13",
+  "version": "1.0.14",
   "description": "Scripal text and string processor. Find numbers easily, alternative to RegEx.",
   "main": "scripal.js",
   "files": [
