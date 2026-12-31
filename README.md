@@ -4,14 +4,14 @@
 
 # Scripal text processor
 
-Scripal is a multipurpose tool which can be used for matching and manipulating text, testing for similarity, or finding patterns in strings and files as well as finding, comparing or converting files.
-It is written in **C++** for best performance and may be used as a console application or library. It is also availabe for **C**, **Python**, **C#**, **Java** and **Node.js**.<br> 
+Scripal is a multipurpose tool for matching and manipulating text, testing for similarity and finding patterns in strings and files, as well as for finding, comparing and converting files.
+It is written in **C++** for best performance and can be used as a console application or as a library. It is also available for **C**, **Python**, **C#**, **Java** and **Node.js**.<br> 
 
-Scripal is meant to be an alternative to regular expressions, but offers more functionality, like finding similar words based on edit distances and file operations. It's a multi-purpose text processor.<br> 
-It offers a syntax which is easily readable and resembles more the notation known from programming languages, including constructs like if conditions, operator blocks and loops.<br>
-With it's built-in debugging functionality, the internals are easy to understand and flaws in your own code may be found quickly.<br>
-Scripal is for those, who struggle with RegEx's compressed syntax and prefer more readability and intermediate control.<br>
-It gives the user hands-on control over linear execution speed ( O(n) ). Simple text searches are comparable to fast string searches in programming languages.  
+Scripal is meant as an alternative to regular expressions, but offers more functionality, like finding similar words based on edit distances, and file operations.<br> 
+Its syntax is easy to read and closer to the notation known from programming languages, with constructs like if conditions, operator blocks and loops.<br>
+With its built-in debugging functionality, the internals are easy to understand and flaws in your own patterns are found quickly.<br>
+Scripal is for those who struggle with the compressed syntax of regular expressions and prefer readability and step-by-step control.<br>
+It gives the user hands-on control over the execution, which runs in linear time ( O(n) ). Simple text searches are comparable to fast string searches in programming languages.  
 
 ### Use with AI agents (MCP)
 
@@ -25,43 +25,43 @@ claude mcp add scripal -- npx -y scripal-mcp@latest
 
 Every other client starts the same command, `npx -y scripal-mcp@latest`. See [wrapper/mcp/README.md](wrapper/mcp/README.md) for the setup of each client. Runs on Linux x64 and Windows x64 with Node.js 18 or newer.
 
-**cases:**
+**use cases:**
  
-match number ranges:<br>**match [1,200]**  
+match number ranges:<br>**match ([1,200])**  
 
-match characters classes:<br>**word, letter, blank, begin-of-sentence, begin-of-word etc.**
+match character classes:<br>**word, letter, blank, begin-of-sentence, begin-of-word etc.**
 
 logical operands:<br>**any ('city' 'town')** or **every ('dog' 'cat')** 
-<br>and combine logic:<br> **all ( any('street' 'avenue')   any(city' 'town') )** 
+<br>and combine logic:<br> **all ( any('street' 'avenue') any(' city' ' town') )** 
 
-control flow by:<br>**skipping text, repeating searches in loops, moving to a definite position etc.**
+control the flow by:<br>**skipping text, repeating searches in loops, moving to a given position etc.**
 
 use templates for repeating patterns:<br>
-**roadMarker = { any( ~'avenue' ~'ave.' ~'road' ~'street' ~'boulevard'  ~'drive'  ~'lane' ) }**<br>
-**match &roadMarker&**  
+**< roadMarker = { any( ~'avenue' ~'ave.' ~'road' ~'street' ~'boulevard' ~'drive' ~'lane' ) } >**<br>
+**match < roadMarker >**  
 
 ### Scripal's advantages are: 
 
-* **readable:** The pattern (source code) is intuitive, more like a programming language (if.., loops) and allows comments.<br><br>
-* **fast:** Scripal is very fast for simple searches, which may then be followed by more complex match operations. Strictly O(n), no bitter surprises with large texts.<br><br>
-* **versatile:** Works on strings and files in combination with many programming languages, also works as a standalone tool.<br><br>
-* **smart:** Scripal can interpret numbers (hex, octal...), number ranges and other lexical elements, no hassling with single digits as in RegEx.<br><br>
-* **functional:** Match results may be held in variables (called names) which can be used in further matches and templates work like functions.<br><br> 
+* **readable:** The pattern (source code) is intuitive, more like a programming language (if conditions, loops), and allows comments.<br><br>
+* **fast:** Scripal is very fast for simple searches, which may then be followed by more complex match operations. Linear time, no bad surprises with large texts.<br><br>
+* **versatile:** Works on strings and files from many programming languages, and as a standalone tool.<br><br>
+* **smart:** Scripal interprets numbers (hex, octal...), number ranges and other lexical elements, no hassle with single digits as in RegEx.<br><br>
+* **functional:** Match results can be held in variables (called names) and used in further matches, and templates work like functions.<br><br> 
 * **similarity:** Finds similar words and text (example: nearest distance comparison) and evaluates how different two text blocks are.<br><br> 
-* **comprehendible:** Produces debug information during compile- and run time.<br><br>
-* **internationalization:** Scripal takes internationalization seriously and supports most natural languages, e.g. digits in other languages<br><br>
-* **deterministic:** Will produce the same replicable result in any programming language on any OS and fully supports UTF-8, -16, -32, Windows code pages and most other popular character encodings.<br><br>
+* **comprehensible:** Produces debug information at compile time and run time.<br><br>
+* **internationalization:** Scripal takes internationalization seriously and supports most natural languages, e.g. digits in other scripts.<br><br>
+* **deterministic:** Produces the same result in any programming language on any OS, and supports UTF-8, UTF-16, UTF-32, Windows code pages and most other popular character encodings.<br><br>
 * **more intuitive and precise than RegEx** e.g.: find all numbers in the range 380-1400<br>
  RegEx: &nbsp; **\b(3[8-9][0-9]|[4-9][0-9]{2}|1[0-3][0-9]{2}|1400)\b**<br>
  Scripal: &nbsp; **match find (int[380,1400]); ifMatch end; loop**
 
 ###  how it works  
 
-Scripal is a library which offers objects that will compile Scripal source instructions to byte code. 
-As a standalone program it can be fed with various parameters and it's output is CSV style or JSON.<br> 
-The pattern, here called source code, is compiled and in case the syntax isn't plausible, the compilation  quits with an error.<br> 
-For nearest (distance) matches, the source is pure text to be matched. 
-A text or file may be compared wth text or files, files can be found according to patterns.
+Scripal is a library with objects that compile Scripal source instructions to byte code. 
+As a standalone program it takes various parameters, and its output is human readable, CSV or JSON.<br> 
+The pattern, here called source code, is compiled, and if the syntax is invalid, the compilation stops with an error.<br> 
+For nearest (distance) matches, the source is plain text to be matched. 
+A text or file can be compared with texts or files, and files can be found by patterns.
 
 ###  mechanism
 
@@ -78,14 +78,9 @@ source and method -> match text -> result strings and positions
 
 **example:**
 
-**find 'pass' followed by any two characters and a further letter, example: 'pass12x'**
+**find 'pass' followed by any two characters and a letter, example: 'pass12x'**
 <pre>
-match find( 'pass' )
-ifMatch { 
-  move 2
-  match (letter)
-  end
-}
+match find( 'pass' move[2] letter )
 </pre>
 
 **match combinations of 'apple' and words**
@@ -147,9 +142,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 ## Notices
 
 Scripal uses Poco C++ libraries, special thanks to a great team!
-see: [https://pocoproject.org/](https://pocoproject.org/) or [https://github.com/pocoproject/poco](https://pocoproject.org/)
+see: [https://pocoproject.org/](https://pocoproject.org/) or [https://github.com/pocoproject/poco](https://github.com/pocoproject/poco)
 
 ## Contact
 
-For error reports or any feature requests, please use [Github issues](https://github.com/scripal-git/scripal/issues).
-Only messages written in English will be considered!  
+For error reports or feature requests, please use [GitHub issues](https://github.com/scripal-git/scripal/issues).
+Only messages written in English will be considered.  

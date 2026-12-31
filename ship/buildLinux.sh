@@ -47,7 +47,7 @@ then
     echo "warning: package <poppler-utils> could not be found, needed for PDF file scans"
 fi
 
-if ! command -v pandoc /? &> /dev/null
+if ! command -v pandoc &> /dev/null
 then
     echo "warning: package <pandoc> could not be found, needed for docx file scans"
 fi
@@ -56,7 +56,8 @@ fi
 if [ ! -e "./poco" ] 
 then
 echo clone Poco library
-git clone -b main https://github.com/pocoproject/poco.git
+# same Poco release as the Windows build (.github/workflows/windows-build.yml)
+git clone -b poco-1.14.1-release https://github.com/pocoproject/poco.git
 
 echo build Poco library
 cd poco
@@ -78,7 +79,7 @@ fi
 if [ ! -e "./scripal" ]
 then
 echo clone scripal
-git clone -b master https://github.com/scripal/scripal.git
+git clone -b main https://github.com/scripal-git/scripal.git
 else
 cd scripal
 git pull -f

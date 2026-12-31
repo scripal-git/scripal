@@ -4,20 +4,21 @@
 -------------------------------------------------------------------------------
 example 1
 
-task: match characters from several UNICODE pages, compare characters from position 0 on
-      to find text fragments in source text use match( find...  how:  simple text match with letters from several languages
+task: match characters from several Unicode pages, compare characters from position 0 on
+      (to find text fragments anywhere in the text, use match find(...))
+how:  simple text match with letters from several languages
 
 ----- source -----
 
-match ( 'aËಭݣԓԖ𑜔ࢡÄz' )
+match ( 'aËಭݣԓԖ汉ᎧᎾ' )
 
 ----- text -----
 
-aËಭݣԓԖ𑜔ࢡÄz
+aËಭݣԓԖ汉ᎧᎾ
 
 ----- results -----
 
-match: 'aËಭݣԓԖ𑜔ࢡÄz', pos[0, 21]
+match: 'aËಭݣԓԖ汉ᎧᎾ', pos[0, 20]
 
 total results: 1
 
@@ -25,7 +26,7 @@ total results: 1
 example 2
 
 task: find first character after end of sentence sign
-how:  find end of sentence and space (skip the result, don't store), if found -> match next letter
+how:  find end of sentence and space (skip the result, don't store), if found -&gt; match next letter
 
 ----- source -----
 
@@ -47,7 +48,7 @@ example 3
 
 task: find single words that are followed by one or many spaces and 'more'
 how:  find word, only test (don't store result) if followed by spaces and 'more'
-      if match->store result, reset in case a match cannot be completed and loop
+      if match-&gt;store result, reset in case a match cannot be completed and loop
 
 ----- source -----
 
@@ -72,7 +73,7 @@ total results: 2
 example 4
 
 task: find all words that begin with an 'a'
-how:  find begin of word and 'a', if match -> find the end of the word and store result
+how:  find begin of word and 'a', if match -&gt; find the end of the word and store result
       loop for more words
 
 ----- source -----
@@ -101,7 +102,7 @@ how:  specify hex attribute and number range
 
 ----- source -----
 
-match ( hex [1,ff00] )
+match ( embedded hex [1,ff00] )
 
 ----- text -----
 
@@ -117,8 +118,8 @@ total results: 1
 example 6
 
 task: match serial number in the range 678[900-999]-[0,9]
-how:  match '678', see if followed by 3 digits which form number in the range 900-999
-      followed by '-' and a digit, if true -> end result, else reset entire result
+how:  match '678', see if followed by 3 digits which form a number in the range 900-999
+      followed by '-' and a digit, if true -&gt; end result, else reset entire result
 
 ----- source -----
 
@@ -159,8 +160,8 @@ total results: 1
 -------------------------------------------------------------------------------
 example 8
 
-task: match all dates from 1900 on with a certain accuracy
-how:  find embedded number 1900..infinity followed by '.' [1..12] '.' [1.31]
+task: match all dates from 1900 on, with limited accuracy (month 1..12, day 1..31)
+how:  find embedded number 1900..infinity followed by '.' [1..12] '.' [1..31]
       use embedded numbers instead of int otherwise 1900.1 would be seen as a float number!
 
 ----- source -----
@@ -182,8 +183,8 @@ total results: 2
 -------------------------------------------------------------------------------
 example 9
 
-task: find dates with higher accuracy between 1900-01-01 and 1999-12-31 in this format
-      a leap year is not taken into account
+task: find dates with higher accuracy between 1900-01-01 and 1999-12-31 in the format yyyy-mm-dd
+      leap years are not taken into account
 how:  find at (without storing) embedded number 1900..1999 and digits in the form dd-dd
       if matched reset result, store year and test for month's ranges
 
@@ -226,9 +227,9 @@ total results: 4
 -------------------------------------------------------------------------------
 example 10
 
-task: todo: find entire sentence holding a date + time
+task: find every sentence holding a date + time
 how:  find begin of sentence, find embedded numbers according to date format used in your country
-      if found -> find end of sentence
+      if found -&gt; find end of sentence
 
 
 ----- source -----
@@ -256,7 +257,7 @@ total results: 2
 -------------------------------------------------------------------------------
 example 11
 
-task: test if at least two characters are in password, which are not digits or letters
+task: test if the password holds at least two characters that are neither digits nor letters
 how:  repeat 2 times and find characters where all (like logical and) conditions are met
       matches will enforce at least 2 results
 
@@ -278,10 +279,10 @@ total results: 2
 -------------------------------------------------------------------------------
 example 12
 
-task: test password strength, password must hold at least two letters lowercase, 
-      two letters uppercase, one digit, must be a min. of 10 characters long and 
-      hold one non-digit and non-letter
-how:  scan through text by using 'match test' which will allow to scan over and over again
+task: test password strength: the password must hold at least two lowercase letters, 
+      two uppercase letters, one digit and one character that is neither digit nor letter,
+      and must be at least 10 characters long
+how:  scan through the text with 'match test', which allows scanning it again and again
       position pointer is not moved due to test() operand
 
 ----- source -----
@@ -306,7 +307,7 @@ total results: 1
 -------------------------------------------------------------------------------
 example 13
 
-task: find last folder in a pure folder path
+task: find the last folder in a plain folder path
 how:  find '\' but skip (no result), one or more characters not equal '\'  
       and match '\' but skip (no result), end-of-text must follow
 
@@ -356,7 +357,7 @@ example 15
 task: find last word in last sentence in a text
 how:  find begin of word, followed by at least one letter, followed by at least one 
       non-letter (for the sentence end, which is not stored due to skip attribute) 
-      and following the end of text.
+      and followed by the end of the text.
 
 ----- source -----
 
@@ -376,7 +377,7 @@ total results: 1
 example 16
 
 task: find all words in a text
-how:  match begin of word, if found -> find end of word and store result, loop for more matches
+how:  match begin of word, if found -&gt; find end of word and store result, loop for more matches
 
 ----- source -----
 
@@ -403,7 +404,7 @@ total results: 4
 example 17
 
 task: find last word in a text
-how:  find word, if a match occured -> replace the last result with new one, loop for more
+how:  find word, if a match occurred -&gt; replace the last result with the new one, loop for more
 
 ----- source -----
 
@@ -423,7 +424,7 @@ total results: 1
 example 18
 
 task: find all sentences in a text
-how:  match begin of sentence, if found -> match for end of sentence, store result, loop for more
+how:  match begin of sentence, if found -&gt; match for end of sentence, store result, loop for more
 
 ----- source -----
 
@@ -451,7 +452,7 @@ example 19
 
 task: find all words that start with 'A' or 'a' and end with 'S' or 's', holding at least one more letter
 how:  match begin of word, then case insensitive 'A', 2 to infinite letters, 
-      'S' must be last matched letter in last repeat loop'
+      'S' must be the last matched letter in the last repeat loop
 
 
 ----- source -----
@@ -477,7 +478,7 @@ example 20
 
 task: find all words that start with 'A' or 'a' and do not end with 'S' or 's', holding at least one more letter
 how:  match begin of word, then case insensitive 'A', 2 to infinite letters, 
-      'S' must not be last matched letter in last repeat loop'
+      'S' must not be the last matched letter in the last repeat loop
 
 
 ----- source -----
@@ -521,7 +522,7 @@ total results: 1
 example 22
 
 task: find all words not ending with 'ed'
-how:  match begin of word, repeat 2 to infinite letters but break operand as soon as 'ed' at word end found
+how:  match begin of word, repeat 2 to infinite letters but break the operand as soon as 'ed' is found at the word end
 
 ----- source -----
 
@@ -592,7 +593,7 @@ total results: 1
 example 25
 
 task: find all URLs in text and name results 
-how:  match 'http://' or 'https://', if found -> look for ',' space or end of line or
+how:  match 'http://' or 'https://', if found -&gt; look for ',' space or end of line or
       end of sentence and store result to start last match or to end if past text (endlast)
 
 ----- source -----
@@ -623,8 +624,8 @@ example 26
 
 task: find all URLs in text 'http://*.anysite.de/*'  or 'http://anysite.de/' 
 how:  find 'http://' or 'https://'; if found, match 'anysite.de',  
-      if no match ->  find 'anysite.de' further on but break if delimiter is found
-      if match -> find any of space, eol, eot or comma at the end of URL
+      if no match -&gt;  find 'anysite.de' further on but break if delimiter is found
+      if match -&gt; find any of space, eol, eot or comma at the end of URL
 
 ----- source -----
 
@@ -656,8 +657,8 @@ total results: 4
 -------------------------------------------------------------------------------
 example 27
 
-task: find  all expressions like TE(3 letters)ST, ignore case
-how:  find 'TE' exactly three letters and 'ST', if match -> store result
+task: find all expressions like TE(3 letters)ST, ignore case
+how:  find 'TE' exactly three letters and 'ST', if match -&gt; store result
 
 ----- source -----
 
@@ -704,7 +705,7 @@ total results: 4
 -------------------------------------------------------------------------------
 example 29
 
-task: find all IDs  IDaxxxx-SG  where xxxx = 4 digits
+task: find all IDs IDaxxxx-SG where xxxx = 4 digits
 how:  find 'IDa' exactly 4 digits and '-SG'
 
 ----- source -----
@@ -728,7 +729,7 @@ total results: 4
 -------------------------------------------------------------------------------
 example 30
 
-task find all IDs  IDax-SG  where x between 1 and 4 digits
+task: find all IDs IDax-SG where x = 1 to 4 digits
 how:  find 'IDa' 1 up to 4 digits and '-SG'
 
 ----- source -----
@@ -777,7 +778,7 @@ total results: 4
 example 32
 
 task: find float number  +/- digit(s).digit(s)
-how: look for '+', '-' one digit, possibly more , '.' and at least one more digit
+how:  look for '+', '-' or a digit, possibly more digits, '.' and at least one more digit
 
 ----- source -----
 
@@ -800,9 +801,9 @@ total results: 4
 -------------------------------------------------------------------------------
 example 33
 
-* task: find float number +/-ddd.ddd and also .ddd
-how: look for '+', '-' one digit, possibly more , '.' and at least one more digit
-     if no match -> try to find '.' and at least one digit
+task: find float number +/-ddd.ddd and also .ddd
+how:  look for '+', '-' or a digit, possibly more digits, '.' and at least one more digit
+     if no match -&gt; try to find '.' and at least one digit
 
 ----- source -----
 
@@ -833,7 +834,7 @@ example 34
 
 task: find first code of format AAxxx , where xxx are 3 digits, set name 'code'
       then all other same occurrences
-how:  look for 'AA' and 3 digits, if found -> give name #code'
+how:  look for 'AA' and 3 digits, if found -&gt; give name #code#
       then repeat looking for the content of #code#
 
 ----- source -----
@@ -862,8 +863,8 @@ total results: 4
 example 35
 
 task: find entire sentence holding phrase 'John Doe'
-how:  look for begin of sentence and a letter, if match->find 'John Doe' but break on
-      end of sentence, if found -> find character + end of sentence and store result
+how:  look for begin of sentence and a letter, if match-&gt;find 'John Doe' but break on
+      end of sentence, if found -&gt; find character + end of sentence and store result
       reset result for non completed match and loop
 
 ----- source -----
@@ -914,7 +915,7 @@ total results: 4
 -------------------------------------------------------------------------------
 example 37
 
-task: todo: find all numbers between 1 and 200
+task: find all numbers between 1 and 200
 how:  specify range
 
 ----- source -----
@@ -963,7 +964,7 @@ total results: 4
 example 39
 
 task: find all IPv4 addresses
-how:  find bundles of embedded numbers in range 0.255 followed by '.'
+how:  find bundles of embedded numbers in the range 0..255 followed by '.'
 
 ----- source -----
 
@@ -972,14 +973,14 @@ loop
 
 ----- text -----
 
-, 128.0.1.1, 45.6.7.9, 255.255.255.0 and 0.0.0.0, but not 1234.5.7.4, 66.89.56.2222 or 257.45.232.4
+128.0.1.1, 45.6.7.9, 255.255.255.0 and 0.0.0.0, but not 1234.5.7.4, 66.89.56.2222 or 257.45.232.4
 
 ----- results -----
 
-match: '128.0.1.1', pos[2, 10]
-match: '45.6.7.9', pos[13, 20]
-match: '255.255.255.0', pos[23, 35]
-match: '0.0.0.0', pos[41, 47]
+match: '128.0.1.1', pos[0, 8]
+match: '45.6.7.9', pos[11, 18]
+match: '255.255.255.0', pos[21, 33]
+match: '0.0.0.0', pos[39, 45]
 
 total results: 4
 
@@ -1018,14 +1019,14 @@ total results: 4
 example 41
 
 task: find all Email addresses
-how:  look for any of space eos '<' ',', match at least 3 letters or digits + '@' plus least one letter
-      if match -> find any of delimiters given including '.' + end of text -> store up to delimiter (endlast)
+how:  look for any of space eos '&lt;' ',', match at least 3 letters or digits + '@' plus at least one letter
+      if match -&gt; find any of delimiters given including '.' + end of text -&gt; store up to delimiter (endlast)
 
 ----- source -----
 
-match skip find( any(space eos '<' ',') )
+match skip find( any(space eos '&lt;' ',') )
 ifMatch { match (repeat[3,@] (any(letter digit)) '@' letter) 
-ifMatch { match find( any( '>', ',' space eol eos all('.' eot)) )
+ifMatch { match find( any( '&gt;', ',' space eol eos all('.' eot)) )
 endlast }}
 loop;
 
@@ -1046,8 +1047,8 @@ total results: 3
 -------------------------------------------------------------------------------
 example 42
 
-task: find all christian names with surname Smith
-how:  look for word, space and 'smith' but only set position, if match->store first word
+task: find all first names with the surname Smith
+how:  look for word, space and 'smith' but only set position, if match-&gt;store first word
 
 ----- source -----
 
@@ -1097,7 +1098,7 @@ total results: 1
 example 44
 
 task: find word 'test' + letter after any other word but 'unit'
-how:  shows how to user 'unless' attribute as a lookbehind
+how:  shows how to use the 'unless' attribute as a lookbehind
 
 ----- source -----
 
@@ -1121,7 +1122,7 @@ example 45
 
 task: find all words that are not followed by the word 'test' excluding the word 'test' itself
 how:  match begin of word, then check that it is not 'test', repeat 2 to infinite letters, 
-      at the end make sure that ist is not followed by one/many spaces and 'test'
+      at the end make sure that it is not followed by one/many spaces and 'test'
 
 ----- source -----
 
@@ -1146,7 +1147,7 @@ total results: 5
 example 46
 
 task: find all words not ending with 'ed'
-how:  match begin of word, repeat 1 to infinite letters but break operand as soon as 'ed' at word end found
+how:  match begin of word, repeat 1 to infinite letters but break the operand as soon as 'ed' is found at the word end
 
 ----- source -----
 
@@ -1171,7 +1172,7 @@ total results: 5
 example 47
 
 task: test long string (100 MB), find text at the end and measure time in ms
-how:  find case insensitive 't' and T'
+how:  find case insensitive 't' followed by 'T'
 
 ----- source -----
 
@@ -1191,9 +1192,9 @@ how:  make template with common words for roads, find house number, road, postal
 
 ----- source -----
 
-< roadMarker = { any( ~'avenue' ~'ave.' ~'road' ~'street' ~'boulevard'  ~'drive'  ~'lane' ) } > 
+&lt; roadMarker = { any( ~'avenue' ~'ave.' ~'road' ~'street' ~'boulevard'  ~'drive'  ~'lane' ) } &gt; 
 
-match find( int[1,10000] blank repeat[1,3]( !(<roadMarker>) word ) blank <roadMarker> ) 
+match find( int[1,10000] blank repeat[1,3]( !(&lt; roadMarker &gt;) word ) blank &lt; roadMarker &gt; ) 
 ifMatch { 
   matchEnd ( ',' blank int[1,@] repeat[1,3]( blank word ) at any(',' eol eot ))
 } 
@@ -1215,9 +1216,9 @@ example 49
 
 task: find parameters of function configGetChar()
 how:  find string 'configgetchar' case insensitive ~.
-      If match -> include all characters not equal to ')'
+      If match -&gt; include all characters not equal to ')'
       also possible in second clause:  ifMatch match every( all(!')' char) );
-      here we match as long as character and not ')' is fullfilled, all() is logical and 
+      here we match as long as character and not ')' is fulfilled, all() is logical and 
       since all() is the default operator, this is even shorter: ifMatch match every( (!')' char) );  
 
 ----- source -----
@@ -1290,7 +1291,7 @@ total results: 1
 -------------------------------------------------------------------------------
 example 51
 
-task: match JSON element where  sub element cat is '127.0.4.1', *.bites is 0, status: 0 and url is an IPv4
+task: match JSON element where sub element cat is '127.0.4.1', *.bites is 0, status: 0 and url is an IPv4
 how:  all in single line: match chain with single find
       break on '{' once in an element to avoid skipping over JSON element
       advance chars as long as not condition looked for with repeat[@] (!condition char)

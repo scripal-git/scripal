@@ -1,13 +1,13 @@
 # Scripal: prerequisites for common usage
 
 ## Text tools 
-If you want to search in docx or PDF files using Scripal, external utilities are needed:
+To search docx or PDF files with Scripal, you need external utilities:
 
 ### pandoc
 
 install from [https://pandoc.org/installing.html](https://pandoc.org/installing.html)
 
-on **Linux** type systems, the package is often found in the standard repository 
+On **Linux** systems, the package is usually in the standard repository. 
 
 **Ubuntu**: [https://launchpad.net/ubuntu/plucky/+package/pandoc](https://launchpad.net/ubuntu/plucky/+package/pandoc)
 
@@ -17,13 +17,13 @@ on **Linux** type systems, the package is often found in the standard repository
 
 **Windows**: [https://github.com/jgm/pandoc/releases/tag/3.5](https://github.com/jgm/pandoc/releases/tag/3.5)
 
-under **Windows**: specify path to binary pandoc in **config.frmReader** or put binary in same folder as scripal 
+Under **Windows**, specify the path to the pandoc binary in **config.frmReader** or put the binary in the same folder as scripal. 
 
 ### pdftotext (poppler-utils)
 
 install from [https://www.xpdfreader.com/pdftotext-man.html](https://www.xpdfreader.com/pdftotext-man.html)
 
-on **Linux** type systems, the package is often found in the standard repository 
+On **Linux** systems, the package is usually in the standard repository. 
 
 **Ubuntu**: [https://launchpad.net/ubuntu/plucky/+package/poppler-utils](https://launchpad.net/ubuntu/plucky/+package/poppler-utils)
 
@@ -33,6 +33,6 @@ on **Linux** type systems, the package is often found in the standard repository
 
 **Windows**: [http://www.xpdfreader.com/download.html](http://www.xpdfreader.com/download.html)
 
-under **Windows**: specify path to binary pdftotext in **config.pdfReader** or put binary in same folder as scripal 
+Under **Windows**, specify the path to the pdftotext binary in **config.pdfReader** or put the binary in the same folder as scripal. 
 
  

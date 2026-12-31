@@ -20,8 +20,8 @@ const int SCRIPAL_ENC_CP932    = 11;  //  CP932 DBCS, Japanese characters
 const int SCRIPAL_ENC_CP936    = 12;  //  CP93 6DBCS, simple Chinese characters
 const int SCRIPAL_ENC_CP949    = 13;  //  CP949 DBCS, Korean characters
 const int SCRIPAL_ENC_CP950    = 14;  //  CP505 DBCS, Chinese Big5 characters
-const int SCRIPAL_ENC_LATIN1   = 30;  //  West Europe Latin-1, ISO 8859-15
-const int SCRIPAL_ENC_LATIN2   = 31;  //  Middle Europe Latin-2, ISO 8859-15
+const int SCRIPAL_ENC_LATIN1   = 30;  //  West Europe Latin-1, ISO 8859-1
+const int SCRIPAL_ENC_LATIN2   = 31;  //  Middle Europe Latin-2, ISO 8859-2
 const int SCRIPAL_ENC_LATIN9   = 32;  //  West Europe Latin-9, ISO 8859-15
 const int SCRIPAL_ENC_WIN874   = 50;  //  Windows Codepage 874, Thai characters
 const int SCRIPAL_ENC_WIN1250  = 51;  //  Windows Codepage 1251, Middle Europe
@@ -166,10 +166,25 @@ LIB_CTYPE bool getResultHRF(int aObjID, const char** aResult, int* aResultLen);
 // set config according to locale 
 LIB_CTYPE bool configSetLocale(const char* aLoc, int aLocLen);
 
+// get/set a boolean, character, integer or string value of the config
+LIB_CTYPE bool configGetBool(const char* aKey, int aKeyLen, bool* aValue);
+LIB_CTYPE bool configSetBool(const char* aKey, int aKeyLen, bool aValue);
+LIB_CTYPE bool configGetChar(const char* aKey, int aKeyLen, char32_t* aValue);
+LIB_CTYPE bool configSetChar(const char* aKey, int aKeyLen, char32_t aValue);
+LIB_CTYPE bool configGetInt(const char* aKey, int aKeyLen, int* aValue);
+LIB_CTYPE bool configSetInt(const char* aKey, int aKeyLen, int aValue);
+LIB_CTYPE bool configGetStr(const char* aKey, int aKeyLen, const char** aValue, int* aValueLen);
+LIB_CTYPE bool configSetStr(const char* aKey, int aKeyLen, const char* aValue, int aValueLen);
+
+// get a string of a config list (aIndex), add a string to it or clear it
+LIB_CTYPE bool configGetPart(const char* aKey, int aKeyLen, int aIndex, const char** aValue, int* aValueLen);
+LIB_CTYPE bool configAddPart(const char* aKey, int aKeyLen, const char* aValue, int aValueLen);
+LIB_CTYPE bool configClear(const char* aKey, int aKeyLen);
+
 // get JSON string from config
 LIB_CTYPE bool configToJSON(const char** aJSON, int* aLen);
 
-// get selected config values as JSON string, list in aNámes separated by ','
+// get selected config values as JSON string, list in aNames separated by ','
 LIB_CTYPE bool configToJSONVal( const char** aValue, int* aValueLen, const char* aNames, int aNamesLen);
 
 // get config from JSON string
@@ -200,7 +215,7 @@ LIB_CTYPE bool templateGet(const char* aName, int aNameLen, const char** aTemp, 
 // get templates as JSON string
 LIB_CTYPE bool templatesToJSON( const char** aValue, int* aValueLen);
 
-// get selected templates as JSON string, list in aNámes separated by ','
+// get selected templates as JSON string, list in aNames separated by ','
 LIB_CTYPE bool templatesToJSONVal( const char** aValue, int* aValueLen, const char* aNames, int aNamesLen);
 
 // set templates from JSON string

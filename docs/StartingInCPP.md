@@ -4,21 +4,21 @@
 
 [prerequisites](/docs/InstallPrerequisites.md)<br>
 
-### clean build (else skip to ready to use packages) 
+### build from source (or skip to the ready-to-use packages) 
 
 [build Scripal under Linux](/docs/BuildLinux.md) <br>
 [build Scripal under Windows](/docs/BuildWindows.md) <br>
 
-### ready to use packages  
+### ready-to-use packages  
 
 [install packages](/docs/InstallPackage.md) <br>
 
 ### C++ module
-See how to use Scripal in C++ [main.cpp](/wrapper/c++/main.cpp). <br>
-Every single thread must call **initLibrary(config, encoding)** to specify the entire path to the config file used (leave empty for default) and the encodig of the OS environment. **ENC_DEFAULT** will denote the standard. 
+See how to use Scripal in C++ in [main.cpp](/wrapper/c++/main.cpp). <br>
+Every thread must call **initLibrary(config, encoding)** with the full path of the config file (empty for the default) and the encoding of the OS environment. **ENC_DEFAULT** selects the default. 
 For compile options see below.
  
-## run C++ test program scripal
+## run a C++ test program
 
 C++ example main.cpp
 
@@ -36,43 +36,43 @@ int main(int argc, char **argv) {
   getConfig()->set("measureTime", true);
 
   // scripal object
-  auto obj = new TFScripal("match find('235')");;
+  auto obj = new TFScripal("match find('235')");
   if (obj->match("(234) 235-5678")) {
     std::cout << "results: " << obj->results.size() << " , '" << \
     obj->results.text[0] << "'" << "  position: " << obj->results.positions[0][0] << \
     ", " << obj->results.positions[0][1] << "\n\n";
   }
-  exit(0);
-
-};
+  delete obj;
+  return 0;
+}
 </pre>
 
-Compile and link against Scripal library using gcc/g++ or Microsoft MSVC, other compilers have not been tested.
-Make sure that at least C++17 standard is supported.
+Compile and link against the Scripal library using g++ or Microsoft MSVC; other compilers have not been tested.
+The compiler must support at least C++17.
 
-Built example using g++: 
+Build the example using g++ (the packages install the headers in /usr/include/scripal and the library in /usr/lib/scripal, /usr/lib64/scripal on Fedora/RedHat): 
 
 <pre>
-g++ -c "main.cpp" -std=c++17 -Wall -o main.cpp.o -I.
-g++ -o scripalTest main.cpp.o -lscripal 
+g++ -c main.cpp -std=c++17 -Wall -o main.cpp.o
+g++ -o scripalTest main.cpp.o -L/usr/lib/scripal -Wl,-rpath,/usr/lib/scripal -lscripal 
 </pre>
 
-calling scripalTest should result in something like:
+Running scripalTest should print something like:
 
 <pre>
-version: 01.02.0
+version: 1.0.9
 
 results: 1 , '235'  position: 6, 8
 </pre>
 
-Also look at the Visual Studio Code (Linux) or Visual Studio (Windows) projects in ./wrapper/c++.<br>
+Also see the Visual Studio Code (Linux) and Visual Studio (Windows) projects in ./wrapper/c++.<br>
 
 **under Windows**:<br>
-To tell Scripal about your Poco Build: open Developer Powershell in Visual Studio and execute
+To tell Scripal about your Poco build, open the Developer PowerShell in Visual Studio and execute
 <pre>
 [Environment]::SetEnvironmentVariable("POCO_BASE", "XXX_PATH_XXX", "User")
 </pre>
-where XXX_PATH_XXX ist the full path to your Poco folder 
+where XXX_PATH_XXX is the full path to your Poco folder. 
 
 For more information see [matching with Scripal](/docs/IntroMatching.md) and [C++ library](/docs/LibraryCPP.md).<br>
 

@@ -2,24 +2,24 @@
 
 ## using the library under Linux
 
-Include **scripal/interface.hpp** in your code and link against scripal library.
+Include **scripal/interface.hpp** in your code and link against the Scripal library. The header declares the functions with extern "C", so compile your program as C++.
 
 ## initialization and threads
-Scripal is thread-safe. Every new process or thread attaching/loading the library must call 
-libInit(); <br>
-All functions returning buffers allocate the necessary memory and return the length.<br> 
+Scripal is thread-safe. Every new process or thread that attaches or loads the library must call 
+libInitC() (C programs) or libInit(). <br>
+All functions that return buffers allocate the necessary memory and return the length.<br> 
 Example:<br>
 **void getVersion(const char\*\* aVersion, int\* aVersionLen)**<br>
-Pass NULL on first call, you may then reuse **aVersion** for many calls.
+Let the pointer point to NULL on the first call; you can then reuse it for many calls.
 
-The memory address returned in **aVersion** is handled by an internal buffer and must be freed with **deletePtr(\*aVersion)** !  
+The memory returned in **\*aVersion** is handled by an internal buffer and must be freed with **deletePtr(\*aVersion)**!  
 
-Example for gcc: <br>
-gcc ./main.c -o ./main -I. -lscripal
+Example for g++ (the packages install the library in /usr/lib/scripal, /usr/lib64/scripal on Fedora/RedHat): <br>
+g++ ./main.cpp -o ./main -L/usr/lib/scripal -Wl,-rpath,/usr/lib/scripal -lscripal
 
 <pre>
 // ****************************************************************************
-// // main initialization, call once for library
+// main initialization, call once for the library
 // ****************************************************************************
 void baseInit();
 
@@ -29,14 +29,14 @@ void baseInit();
 void baseFinalize();
 
 // ****************************************************************************
-// intialize library in thread
+// initialize library in thread
 // aConfigPath, aConfigPathLen - path to config file, if empty use default
 // aEncoding                   - encoding used
 // ****************************************************************************
 void libInit(const char* aConfigPath, int aConfigPathLen, int aEncoding);
 
 // ****************************************************************************
-// intialize library in thread/process
+// initialize library in thread/process (C programs)
 // aConfigPath, aConfigPathLen - path to config file, if empty use default
 // aEncoding                   - encoding used
 // ****************************************************************************
@@ -48,7 +48,7 @@ void libInitC(const char* aConfigPath, int aConfigPathLen, int aEncoding);
 void libFinalize();
 
 // ****************************************************************************
-// intialize log system
+// initialize log system
 // aLogChannel, aLogChannelLen  - log channel ("stdout", "buffer" or path to file)
 // ****************************************************************************
 void logInit(const char*  aLogChannel, int  aLogChannelLen);
@@ -90,7 +90,7 @@ void getErrMsg(const char** aError, int* aErrorLen);
 void getErrExp(const char** aError, int* aErrorLen);
 
 // ****************************************************************************
-// get last error byte! position in original encoded text
+// get last error byte position in the original encoded text
 // return - byte position
 // ****************************************************************************
 int getErrPos();
@@ -113,8 +113,8 @@ void getVersion(const char** aVersion, int* aVersionLen);
 void setEncoding(int aEncoding);
 
 // ****************************************************************************
-// create new Scripal object from code, if error occurs no object is created
-//   and object ID is -1
+// create new Scripal object from code, if an error occurs no object is created
+//   and the object ID is -1
 // aSource, aSourceLen - source
 // return object ID or -1, may set error
 // ****************************************************************************
@@ -123,7 +123,7 @@ int newCodeObj(const char* aSource, int aSourceLen);
 // ****************************************************************************
 // create new Scripal object for nearest string match
 // aSource, aSourceLen - source to look for
-// aMax    - maximum distance (1.0 for perfect match) for result
+// aMax    - minimum similarity of a result (0..1, 1.0 = perfect match)
 // return object ID or -1, may set error
 // ****************************************************************************
 int newNearestObj(const char* aSource, int aSourceLen, double aMax);
@@ -131,7 +131,7 @@ int newNearestObj(const char* aSource, int aSourceLen, double aMax);
 // ****************************************************************************
 // create new Scripal object for block string match
 // aSource, aSourceLen - source to look for
-// aMax    - maximum distance (1.0 for perfect match) for result
+// aMax    - minimum similarity of a result (0..1, 1.0 = perfect match)
 // return object ID or -1, may set error
 // ****************************************************************************
 int newBlockObj(const char* aSource, int aSourceLen, double aMax);
@@ -146,7 +146,7 @@ void deleteObj(int aObjID);
 // match object against text
 // aObjID          - Scripal object ID
 // aText,aTextLen  - text 
-// return - true if at least one result occured
+// return - true if at least one result occurred
 // ****************************************************************************
 bool match(int aObjID, const char* aText, int aTextLen);
 
@@ -155,35 +155,35 @@ bool match(int aObjID, const char* aText, int aTextLen);
 // aObjID          - Scripal object ID
 // aFile,aFileLen  - name of file
 // aFileEncoding   - encoding of file, ENC_DEFAULT if unknown
-// return - true if at least one result occured
+// return - true if at least one result occurred
 // ****************************************************************************
 bool matchFile(int aObjID, const char* aFile, int aFileLen, int aFileEncoding);
 
 // ****************************************************************************
-// match object against text and replace occurences
+// match object against text and replace occurrences
 // aObjID                   - Scripal object ID
 // aText,aTextLen           - text 
 // aReplace,aReplaceLen     - replacement 
-// return - true if at least one result occured, result[0] is replaced text
+// return - true if at least one result occurred, result[0] is the replaced text
 // ****************************************************************************
 bool replace(int aObjID, const char* aText, int aTextLen, const char* aReplace, int aReplaceLen);
 
 // ****************************************************************************
-// match object against file and replace occurences
+// match object against file and replace occurrences
 // aObjID                    - Scripal object ID
 // aFileIn, aFileInLen       - source file 
-// aFileOut,aFileOutLen      - output file 
+// aFileOut,aFileOutLen      - output file (empty: aFileIn + '_')
 // aReplace, aReplaceLen     - replacement 
 // aFileEncoding - encoding of file, ENC_DEFAULT if unknown
-// return - true if at least one result occured
+// return - true if at least one result occurred
 // ****************************************************************************
 bool replaceFile(int aObjID, const char* aFileIn, int aFileInLen, const char* aFileOut, int aFileOutLen, const char* aReplace, int aReplaceLen, int aFileEncoding); 
 
 // ****************************************************************************
-// split object 
+// split text
 // aObjID                 - Scripal object ID
 // aText,aTextLen         - text 
-// return - true if at least one result, result[x] is splitted text
+// return - true if at least one result, result[x] are the parts of the text
 // ***************************************************************************
 bool split(int aObjID, const char* aText, int aTextLen);
 
@@ -191,42 +191,43 @@ bool split(int aObjID, const char* aText, int aTextLen);
 // split file
 // aObjID                - Scripal object ID
 // aFileIn,aFileInLen    - source file 
-// aFileOut,aFileOutLen  - output file 
+// aFileOut,aFileOutLen  - output file (empty: aFileIn + '_', must differ from aFileIn)
 // aFileEncoding - encoding of file, ENC_DEFAULT if unknown
-// return - true if at least one result occured
+// return - true if at least one result occurred
 // ****************************************************************************
 bool splitFile(int aObjID, const char* aFileIn, int aFileInLen, const char* aFileOut, int aFileOutLen, int aFileEncoding);
 
 // ****************************************************************************
-// search in files, results will be global (object ID = 0)
+// search in files, the results are stored in the object
 // aObjID                          - Scripal object ID
 // aPath, aPathLen                 - path to search    
 // aDirExtension,aDirExtensionLen  - file types to search for in directories (default: "*")
 // aRecursive                      - if true, recurse through directories
-// return - true if at least one result occured
+// return - true if at least one result occurred
 // ****************************************************************************
 bool searchFiles(int aObjID, const char* aPath, int aPathLen, const char* aDirExtension, int aDirExtensionLen , bool aRecursive);
 
 // ****************************************************************************
 // get object result size
 // aObjID     - Scripal object ID 
-// return     - no of results
+// return     - number of results
 // ****************************************************************************
 int getResultSize(int aObjID);
 
 // ****************************************************************************
 // get object result specs
 // aObjID        - Scripal object ID 
+// aIndex        - result index  
 // aEncoding     - encoding
 // aMatchType    - match type
 // aPositionType - position type
-// return        - no of results
+// return        - true if result exists
 // ****************************************************************************
-LIB_CTYPE bool getResultSpecs(int aObjID, int aIndex, int* aEncoding, int* aMatchType, int* aPositionType);
+bool getResultSpecs(int aObjID, int aIndex, int* aEncoding, int* aMatchType, int* aPositionType);
 
 // ****************************************************************************
 // get object result string
-// aObjID               - Scripal object ID or 0 for global results
+// aObjID               - Scripal object ID
 // aIndex               - result index  
 // aResult, aResultLen  - result
 // return     - true if result exists
@@ -235,7 +236,7 @@ bool getResultStr(int aObjID, int aIndex, const char** aResult, int* aResultLen)
 
 // ****************************************************************************
 // get object result filename
-// aObjID               - Scripal object ID or 0 for global results
+// aObjID               - Scripal object ID
 // aIndex               - result index  
 // aResult, aResultLen  - result
 // return     - true if result exists
@@ -244,7 +245,7 @@ bool getResultFileName(int aObjID, int aIndex, const char** aResult, int* aResul
 
 // ****************************************************************************
 // get object result tag
-// aObjID               - Scripal object ID or 0 for global results
+// aObjID               - Scripal object ID
 // aIndex               - result index  
 // aResult, aResultLen  - result
 // return     - true if result exists
@@ -252,8 +253,8 @@ bool getResultFileName(int aObjID, int aIndex, const char** aResult, int* aResul
 bool getResultTag(int aObjID, int aIndex, const char** aResult, int* aResultLen);
 
 // ****************************************************************************
-// get object result byte position
-// aObjID     - Scripal object ID or 0 for global results
+// get object result position (type set by config value positionType)
+// aObjID     - Scripal object ID
 // aIndex     - result index  
 // aPosStart  - position start
 // aPosEnd    - position end
@@ -262,8 +263,8 @@ bool getResultTag(int aObjID, int aIndex, const char** aResult, int* aResultLen)
 bool getResultPos(int aObjID, int aIndex, int* aPosStart, int* aPosEnd);
 
 // ****************************************************************************
-// get object result rating (block and nearest))
-// aObjID     - Scripal object ID or 0 for global results
+// get object result rating (block and nearest)
+// aObjID     - Scripal object ID
 // aIndex     - result index  
 // aRating    - rating 0..1 
 // return     - true if result exists 
@@ -272,15 +273,15 @@ bool getResultRating(int aObjID, int aIndex, double* aRating);
 
 // ****************************************************************************
 // get result as JSON string
-// aObjID                 - Scripal object ID or 0 for global results
+// aObjID                 - Scripal object ID
 // aResult, aResultLen    - result  
 // return                 - true if result exists
 // ***************************************************************************
 bool getResultJSON(int aObjID, const char** aResult, int* aResultLen);
 
 // ****************************************************************************
-// get result as CSV separated string
-// aObjID                 - Scripal object ID or 0 for global results
+// get result as CSV string
+// aObjID                 - Scripal object ID
 // aResult, aResultLen    - result 
 // return                 - true if result exists
 // ***************************************************************************
@@ -288,7 +289,7 @@ bool getResultCSV(int aObjID, const char** aResult, int* aResultLen);
 
 // ****************************************************************************
 // get result as string in human readable format
-// aObjID                 - Scripal object ID or 0 for global results
+// aObjID                 - Scripal object ID
 // aResult, aResultLen    - result 
 // return                 - true if result exists
 // ***************************************************************************
@@ -319,7 +320,7 @@ bool configSetChar(const char* aKey, int aKeyLen, char32_t aValue);
 // ****************************************************************************  
 bool configGetInt(const char* aKey, int aKeyLen, int* aValue);
 
-bool configSetInt(const char* aKey, int aKeyLen, int aValue;
+bool configSetInt(const char* aKey, int aKeyLen, int aValue);
 
 // ****************************************************************************  
 // get/set string key in config, aKey, aKeyLen: key aValue, aValueLen: value to set
@@ -357,7 +358,7 @@ bool configToJSON( const char** aValue, int* aValueLen);
 bool configToJSONVal( const char** aValue, int* aValueLen, const char* aNames, int aNamesLen);
 
 // ****************************************************************************
-// config as JSON string,  aValue,aValueLen: JSON string
+// get config from JSON string,  aValue,aValueLen: JSON string
 // ****************************************************************************
 bool configFromJSON(const char* aValue, int aValueLen);
 
@@ -416,7 +417,7 @@ bool templatesToJSON( const char** aValue, int* aValueLen);
 bool templatesToJSONVal( const char** aValue, int* aValueLen, const char* aNames, int aNamesLen);
 
 // ****************************************************************************
-// templates from JSON string,  aValue,aValueLen: JSON string
+// get templates from JSON string,  aValue,aValueLen: JSON string
 // ****************************************************************************
 bool templatesFromJSON(const char* aValue, int aValueLen);
 

@@ -124,17 +124,21 @@ bool TFConfig::get(const std::string &aKey, std::vector<std::string> &aValue) {
 }
 
 bool TFConfig::get(const std::string &aKey, int aIndex, std::string &aValue) {
-  if (lowerText(aKey) == "sentenceend") { aValue = sentenceEnd[aIndex]; return(true); }; 
-  if (lowerText(aKey) == "separators") { aValue = separators[aIndex]; return(true); }; 
-  if (lowerText(aKey) == "abbreviations") { aValue = abbreviations[aIndex]; return(true); }; 
-  return(false);
+  std::vector<std::string>* vec = nullptr;
+  if (lowerText(aKey) == "sentenceend") vec = &sentenceEnd; 
+  if (lowerText(aKey) == "separators") vec = &separators; 
+  if (lowerText(aKey) == "abbreviations") vec = &abbreviations; 
+  // unknown key or index out of range
+  if (!vec || aIndex < 0 || aIndex >= (int)vec->size()) return(false);
+  aValue = (*vec)[aIndex];
+  return(true);
 }
 
 bool TFConfig::clear(const std::string &aKey) {
   if (lowerText(aKey) == "sentenceend") { sentenceEnd.clear(); return(true); }; 
   if (lowerText(aKey) == "separators") { separators.clear(); return(true); }; 
   if (lowerText(aKey) == "abbreviations") { abbreviations.clear(); return(true); }; 
-  return(true); 
+  return(false); 
 }
 
 bool TFConfig::add(const std::string &aKey, const std::string &aValue) {

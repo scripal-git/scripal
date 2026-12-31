@@ -9,15 +9,15 @@ The tool is meant to be an alternative to regular expressions, but offers more f
 It's a multi-purpose text processor.
 
 You can find numbers and number ranges easily, also embedded in IDs, dates etc.
-No more hassling with non-intuitive RegEx phrases.
+No more hassle with non-intuitive RegEx phrases.
 Find stand-alone numbers and numbers with units like 45kg; use the keyword "embedded" for numbers inside words, as in ID45ctx or A17.
-run **node testnum.js** for examples. 
-'testnum.js' is stored in your **node_modules/scripal** folder.
+Run **node testnum.js** for examples. 
+'testnum.js' is in your **node_modules/scripal** folder.
 
-For a full documentation, please look at <https://github.com/scripal-git/scripal> <br>
+For the full documentation, see <https://github.com/scripal-git/scripal> <br>
 and <https://github.com/scripal-git/scripal/blob/main/docs/StartingInJavaScript.md> <br>
 
-To write comments and requests, please use <scripal@ksum.de>
+For comments and requests, please write to <scripal@ksum.de>
 
 ## Usage
 
@@ -46,13 +46,13 @@ Run **node test.js** and **node testnum.js** in the scripal folder.
 
 ## Examples:
 
-match hex number in the range 0001-ff00
+match a hex number in the range 0001-ff00
 
 match find( embedded hex [1,ff00] )
 
 -----------------------------------------------------
 
-match binary number in the range 0001-1110
+match a binary number in the range 0001-1110
 
 match find( embedded bin [1,1110] )
 
@@ -82,14 +82,14 @@ matchEnd find( embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] '.' embed
 
 -----------------------------------------------------
 
-match time range from 2020.07.14 8:10 to 8:14
-2020.7.14 , 2020.07.14, 08:10, 8:11 etc. 
+match the time range from 2020.07.14 8:10 to 8:14
+(2020.7.14, 2020.07.14, 08:10, 8:11 etc.) 
 
 match (embedded 2020 '.' embedded 7 '.'  embedded 14 blank embedded 8 ':' int [10,14]) 
 
 -----------------------------------------------------
 
-match all dates from 1900 on with a certain! accuracy
+match all dates from the year 1900 on (year.month.day; days are not checked against the month)
 
 matchEnd find( embedded [1900,@] '.' embedded [1,12] '.' embedded [1,31] ); loop
 
@@ -107,7 +107,7 @@ matchEnd find( int[100,200] ); loop
 
 -----------------------------------------------------
 
-JS example, search in file **testnum.js**, run in folder containing **testnums.js**:
+JS example: search the file **testnum.js**; run it in the folder containing **testnum.js**:
 
 ```JS
 global.scripal = require('scripal');
@@ -115,16 +115,16 @@ scripal.baseInit("");
 scripal.setEncoding(scripal.ENC_UTF8);
 
 let obj = new scripal.TFScripal("source", "matchEnd find( int[100,200] ); loop");
-result = obj.matchFile("testnum.js");
+let result = obj.matchFile("testnum.js");
 
- console.log("source match result: ", result , " , no. of results: " , obj.getResultSize());
- for (let i = 0; i < obj.results.size(); i++) {
+console.log("source match result: ", result , " , no. of results: " , obj.getResultSize());
+for (let i = 0; i < obj.results.size(); i++) {
   console.log(obj.results.text[i], obj.results.positions[i]);
- };
+}
 ```
 
 
-Get started immediately, don't lose your nerve with RegEx phrases. Have fun. 
+Get started right away, and don't lose your nerve over RegEx phrases. Have fun. 
 
 ## Installation
 
@@ -134,18 +134,17 @@ npm install scripal
 
 During install, the postinstall script (`install.js`) automatically:
 
-1. **Checks** whether `ffi-napi` is installed – installs it if not.
-2. **Detects** the operating system.
-3. **Downloads** the matching pre-built native library from GitHub Releases:
+1. **Detects** the operating system (the FFI module `koffi` is a regular dependency and is installed by npm).
+2. **Downloads** the matching pre-built native library from GitHub Releases:
    | Platform | Archive | Extracted as |
    |---|---|---|
    | Linux x64 | `scripal-so-linux-x64.tar.xz` | `libscripal.so` |
    | Windows x64 | `scripal-dll-win32-x64.tar.xz` | `scripal.dll` |
-4. **Extracts** the library into the package directory (next to `scripal.js`).
+3. **Extracts** the library into the package directory (next to `scripal.js`).
 
 ## Running tests
 
-Files **test.js** and **testnum.js** are in scripal module folder.
+The files **test.js** and **testnum.js** are in the scripal module folder.
 
 ```
 node test.js

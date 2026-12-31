@@ -11,8 +11,8 @@
 namespace Scripal {
   
 static std::vector<TFExmpl> userExamples = {
-  { "task: match characters from several UNICODE pages, compare characters from position 0 on\n"
-    "      to find text fragments in source text use match( find...  "
+  { "task: match characters from several Unicode pages, compare characters from position 0 on\n"
+    "      (to find text fragments anywhere in the text, use match find(...))\n"
     "how:  simple text match with letters from several languages",
   
   u8"match ( 'aËಭݣԓԖ汉ᎧᎾ' )",
@@ -81,7 +81,7 @@ static std::vector<TFExmpl> userExamples = {
 // ***********************************************************************************\n
 
 { "task: match serial number in the range 678[900-999]-[0,9]\n"
-  "how:  match '678', see if followed by 3 digits which form number in the range 900-999\n"
+  "how:  match '678', see if followed by 3 digits which form a number in the range 900-999\n"
   "      followed by '-' and a digit, if true -> end result, else reset entire result",
   
   "match ( '678' )\n"
@@ -107,8 +107,8 @@ static std::vector<TFExmpl> userExamples = {
 
 // ***********************************************************************************\n
 
-{ "task: match all dates from 1900 on with a certain accuracy\n"
-  "how:  find embedded number 1900..infinity followed by '.' [1..12] '.' [1.31]\n"
+{ "task: match all dates from 1900 on, with limited accuracy (month 1..12, day 1..31)\n"
+  "how:  find embedded number 1900..infinity followed by '.' [1..12] '.' [1..31]\n"
   "      use embedded numbers instead of int otherwise 1900.1 would be seen as a float number!",
   
   "matchEnd find( embedded [1900,@] '.' embedded [1,12] '.' embedded [1,31] )\n"
@@ -121,8 +121,8 @@ static std::vector<TFExmpl> userExamples = {
 
 // ***********************************************************************************\n
 
-{ "task: find dates with higher accuracy between 1900-01-01 and 1999-12-31 in this format\n"
-  "      a leap year is not taken into account\n"    
+{ "task: find dates with higher accuracy between 1900-01-01 and 1999-12-31 in the format yyyy-mm-dd\n"
+  "      leap years are not taken into account\n"    
   "how:  find at (without storing) embedded number 1900..1999 and digits in the form dd-dd\n"
   "      if matched reset result, store year and test for month's ranges",
 
@@ -154,7 +154,7 @@ static std::vector<TFExmpl> userExamples = {
 
 // ***********************************************************************************\n
 
-{ "task: todo: find entire sentence holding a date + time\n"
+{ "task: find every sentence holding a date + time\n"
   "how:  find begin of sentence, find embedded numbers according to date format used in your country\n"
   "      if found -> find end of sentence\n",
 
@@ -174,7 +174,7 @@ static std::vector<TFExmpl> userExamples = {
 
 // ***********************************************************************************\n
 
-{ "task: test if at least two characters are in password, which are not digits or letters\n"
+{ "task: test if the password holds at least two characters that are neither digits nor letters\n"
   "how:  repeat 2 times and find characters where all (like logical and) conditions are met\n"
   "      matches will enforce at least 2 results",
   
@@ -187,10 +187,10 @@ static std::vector<TFExmpl> userExamples = {
 
 // ***********************************************************************************\n
 
-{ "task: test password strength, password must hold at least two letters lowercase, \n"
-  "      two letters uppercase, one digit, must be a min. of 10 characters long and \n"
-  "      hold one non-digit and non-letter\n"
-  "how:  scan through text by using 'match test' which will allow to scan over and over again\n"
+{ "task: test password strength: the password must hold at least two lowercase letters, \n"
+  "      two uppercase letters, one digit and one character that is neither digit nor letter,\n"
+  "      and must be at least 10 characters long\n"
+  "how:  scan through the text with 'match test', which allows scanning it again and again\n"
   "      position pointer is not moved due to test() operand",
   
   "match test (repeat[10,@] (char))\n"
@@ -207,7 +207,7 @@ static std::vector<TFExmpl> userExamples = {
 
 // ***********************************************************************************\n
 
-{ "task: find last folder in a pure folder path\n"
+{ "task: find the last folder in a plain folder path\n"
   "how:  find '\\' but skip (no result), one or more characters not equal '\\'  \n"
   "      and match '\\' but skip (no result), end-of-text must follow" ,
   
@@ -237,7 +237,7 @@ static std::vector<TFExmpl> userExamples = {
 { "task: find last word in last sentence in a text\n"
   "how:  find begin of word, followed by at least one letter, followed by at least one \n"
   "      non-letter (for the sentence end, which is not stored due to skip attribute) \n"
-  "      and following the end of text." ,
+  "      and followed by the end of the text." ,
   
   "matchEnd find( bow repeat[1,@]( letter ) skip (repeat[1,@]( !( letter ) char  ) eot ))", 
 
@@ -265,7 +265,7 @@ static std::vector<TFExmpl> userExamples = {
 // ***********************************************************************************\n
 
 { "task: find last word in a text\n"
-  "how:  find word, if a match occured -> replace the last result with new one, loop for more",
+  "how:  find word, if a match occurred -> replace the last result with the new one, loop for more",
   
   "match find (word); ifMatch replace; loop;", 
 
@@ -294,7 +294,7 @@ static std::vector<TFExmpl> userExamples = {
 
 { "task: find all words that start with 'A' or 'a' and end with 'S' or 's', holding at least one more letter\n"
   "how:  match begin of word, then case insensitive 'A', 2 to infinite letters, \n"
-  "      'S' must be last matched letter in last repeat loop'\n",
+  "      'S' must be the last matched letter in the last repeat loop\n",
   
   "matchEnd find( bow ~'A' repeat[2,@]( last(~'S') letter )  )\n"
   "loop", 
@@ -308,7 +308,7 @@ static std::vector<TFExmpl> userExamples = {
 
 { "task: find all words that start with 'A' or 'a' and do not end with 'S' or 's', holding at least one more letter\n"
   "how:  match begin of word, then case insensitive 'A', 2 to infinite letters, \n"
-  "      'S' must not be last matched letter in last repeat loop'\n",
+  "      'S' must not be the last matched letter in the last repeat loop\n",
   
   "matchEnd find( bow ~'A' repeat[2,@]( notlast(~'S') letter )  )\n"
   "loop", 
@@ -333,7 +333,7 @@ static std::vector<TFExmpl> userExamples = {
 // ***********************************************************************************\n
 
 { "task: find all words not ending with 'ed'\n"
-  "how:  match begin of word, repeat 2 to infinite letters but break operand as soon as 'ed' at word end found",
+  "how:  match begin of word, repeat 2 to infinite letters but break the operand as soon as 'ed' is found at the word end",
   
   "matchEnd find( bow repeat[1,@]( letter notlast 'ed')  )\n"
   "loop", 
@@ -416,7 +416,7 @@ static std::vector<TFExmpl> userExamples = {
   
 // ***********************************************************************************\n
 
-{ "task: find  all expressions like TE(3 letters)ST, ignore case\n"
+{ "task: find all expressions like TE(3 letters)ST, ignore case\n"
   "how:  find 'TE' exactly three letters and 'ST', if match -> store result",
 
   "matchEnd find( ~'TE' repeat[3]( letter ) ~'ST' eow )  \n"
@@ -442,7 +442,7 @@ static std::vector<TFExmpl> userExamples = {
 
 // ***********************************************************************************\n
 
-{ "task: find all IDs  IDaxxxx-SG  where xxxx = 4 digits\n"
+{ "task: find all IDs IDaxxxx-SG where xxxx = 4 digits\n"
   "how:  find 'IDa' exactly 4 digits and '-SG'",
  
   "matchEnd find( 'IDa' repeat[4]( digit ) '-SG' ) \n"
@@ -455,7 +455,7 @@ static std::vector<TFExmpl> userExamples = {
 
 // ***********************************************************************************\n
 
-{ "task find all IDs  IDax-SG  where x between 1 and 4 digits\n"
+{ "task: find all IDs IDax-SG where x = 1 to 4 digits\n"
   "how:  find 'IDa' 1 up to 4 digits and '-SG'",
   
   "matchEnd find( 'IDa' repeat[1,4]( digit ) '-SG' ) \n"
@@ -482,7 +482,7 @@ static std::vector<TFExmpl> userExamples = {
 // ***********************************************************************************\n
 
 { "task: find float number  +/- digit(s).digit(s)\n"
-  "how: look for '+', '-' one digit, possibly more , '.' and at least one more digit",
+  "how:  look for '+', '-' or a digit, possibly more digits, '.' and at least one more digit",
 
   "matchEnd find( any( '+' '-' digit ) repeat[0,@]( digit ) '.' repeat[1,@]( digit ))  \n"
   "loop",
@@ -494,8 +494,8 @@ static std::vector<TFExmpl> userExamples = {
 
 // ***********************************************************************************\n
 
-{ "* task: find float number +/-ddd.ddd and also .ddd\n"  
-  "how: look for '+', '-' one digit, possibly more , '.' and at least one more digit\n"
+{ "task: find float number +/-ddd.ddd and also .ddd\n"  
+  "how:  look for '+', '-' or a digit, possibly more digits, '.' and at least one more digit\n"
   "     if no match -> try to find '.' and at least one digit",
 
   "match all( any( '+' '-' digit ) repeat[0,@]( digit ) '.' repeat[1,@]( digit ))  \n"
@@ -515,7 +515,7 @@ static std::vector<TFExmpl> userExamples = {
 // ***********************************************************************************\n
 { "task: find first code of format AAxxx , where xxx are 3 digits, set name 'code'\n"
   "      then all other same occurrences\n" 
-  "how:  look for 'AA' and 3 digits, if found -> give name #code'\n"
+  "how:  look for 'AA' and 3 digits, if found -> give name #code#\n"
   "      then repeat looking for the content of #code#",
 
   "match find( 'AA' repeat[3]( digit )) \n"
@@ -566,7 +566,7 @@ static std::vector<TFExmpl> userExamples = {
 
 // ***********************************************************************************\n
 
-{ "task: todo: find all numbers between 1 and 200\n"  
+{ "task: find all numbers between 1 and 200\n"  
   "how:  specify range",
 
   "matchEnd find ( [1,200] ) \n"
@@ -593,7 +593,7 @@ static std::vector<TFExmpl> userExamples = {
 // ***********************************************************************************\n
 
 { "task: find all IPv4 addresses\n"
-  "how:  find bundles of embedded numbers in range 0.255 followed by '.'",
+  "how:  find bundles of embedded numbers in the range 0..255 followed by '.'",
 
   "matchEnd find( embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] ) \n"
   "loop",
@@ -626,7 +626,7 @@ static std::vector<TFExmpl> userExamples = {
 // ***********************************************************************************\n
 
 { "task: find all Email addresses\n"
-  "how:  look for any of space eos '<' ',', match at least 3 letters or digits + '@' plus least one letter\n"
+  "how:  look for any of space eos '<' ',', match at least 3 letters or digits + '@' plus at least one letter\n"
   "      if match -> find any of delimiters given including '.' + end of text -> store up to delimiter (endlast)",
 
   "match skip find( any(space eos '<' ',') )\n"
@@ -642,7 +642,7 @@ static std::vector<TFExmpl> userExamples = {
 
 // ***********************************************************************************\n
 
-{ "task: find all christian names with surname Smith\n"
+{ "task: find all first names with the surname Smith\n"
   "how:  look for word, space and 'smith' but only set position, if match->store first word",
 
   "match at find( word blank ~'smith' !( letter )) \n"
@@ -674,7 +674,7 @@ static std::vector<TFExmpl> userExamples = {
 // ***********************************************************************************\n
 
 { "task: find word 'test' + letter after any other word but 'unit'\n"
-  "how:  shows how to user 'unless' attribute as a lookbehind",
+  "how:  shows how to use the 'unless' attribute as a lookbehind",
 
   "matchEnd find( all (unless('unit ') 'test' letter))\n"
   "reset\n"
@@ -689,7 +689,7 @@ static std::vector<TFExmpl> userExamples = {
 
 { "task: find all words that are not followed by the word 'test' excluding the word 'test' itself\n"
   "how:  match begin of word, then check that it is not 'test', repeat 2 to infinite letters, \n"
-  "      at the end make sure that ist is not followed by one/many spaces and 'test'",
+  "      at the end make sure that it is not followed by one/many spaces and 'test'",
   
   "matchEnd find( bow !isWord('test') repeat[1,@]( letter ) !(blank 'test')  )\n"
   "loop", 
@@ -702,7 +702,7 @@ static std::vector<TFExmpl> userExamples = {
 // ***********************************************************************************\n
 
 { "task: find all words not ending with 'ed'\n"
-  "how:  match begin of word, repeat 1 to infinite letters but break operand as soon as 'ed' at word end found",
+  "how:  match begin of word, repeat 1 to infinite letters but break the operand as soon as 'ed' is found at the word end",
   
   "matchEnd find( bow repeat[1,@]( letter break('ed' eow))  )\n"
   "loop", 
@@ -715,7 +715,7 @@ static std::vector<TFExmpl> userExamples = {
 // ***********************************************************************************\n
 
 { "task: test long string (100 MB), find text at the end and measure time in ms\n"
-  "how:  find case insensitive 't' and T'",
+  "how:  find case insensitive 't' followed by 'T'",
 
   "match find( ~'t' 'T' )",
 
@@ -747,7 +747,7 @@ static std::vector<TFExmpl> userExamples = {
   "how:  find string 'configgetchar' case insensitive ~.\n\
       If match -> include all characters not equal to ')'\n\
       also possible in second clause:  ifMatch match every( all(!')' char) );\n\
-      here we match as long as character and not ')' is fullfilled, all() is logical and \n\
+      here we match as long as character and not ')' is fulfilled, all() is logical and \n\
       since all() is the default operator, this is even shorter: ifMatch match every( (!')' char) );  ", 
 
   "match skip find( ~'configgetchar(' );  ifMatch match ( repeat[1,@]( !')' char) );", 
@@ -793,7 +793,7 @@ static std::vector<TFExmpl> userExamples = {
      "\"url\": \"192.168.5.6\" \n}" }
 },
 
-{ "task: match JSON element where  sub element cat is '127.0.4.1', *.bites is 0, status: 0 and url is an IPv4\n"
+{ "task: match JSON element where sub element cat is '127.0.4.1', *.bites is 0, status: 0 and url is an IPv4\n"
   "how:  all in single line: match chain with single find\n"
   "      break on '{' once in an element to avoid skipping over JSON element\n"
   "      advance chars as long as not condition looked for with repeat[@] (!condition char)",

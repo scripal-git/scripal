@@ -1,38 +1,38 @@
 # Scripal: Starting in Python3 (minimum version 3.8)
 
-Earlier Python versions are not supported, Python3 should be at least 3.8.1. Scripal is most efficient when using UTF-8 as base encoding in Python3.
-Check default encoding by calling **locale.getpreferredencoding()**
-or set **PYTHONUTF8 = 1** to force.
-Using other encodings causes some performance overhead.
+Earlier Python versions are not supported, Python3 should be at least 3.8.1. Scripal is most efficient with UTF-8 as the base encoding in Python3.
+Check the default encoding by calling **locale.getpreferredencoding()**,
+or set **PYTHONUTF8=1** to force UTF-8.
+Other encodings cause some performance overhead.
 
 ## Installation
 
 [prerequisites](/docs/InstallPrerequisites.md) <br>
 
-### ready to use packages and module 
+### ready-to-use packages and module 
 
 [install packages](/docs/InstallPackage.md) <br>
 
 ### Python module
-Scripal use ctypes [https://docs.python.org/3/library/ctypes.html](https://docs.python.org/3/library/ctypes.html) <br>
-This module must be available.
+Scripal uses ctypes [https://docs.python.org/3/library/ctypes.html](https://docs.python.org/3/library/ctypes.html), which is part of the Python standard library. <br>
 
-The python Scripal module is [scripal.py](/wrapper/python/scripal.py). It ist not available in pip and consists of only one file. <br>
-See how to use Scripal in python [test.py](/wrapper/python/test.py) <br>
-Make sure to specify the correct path to the Scripal shared library when calling **scripal.baseInit(path)**. This must be an absolute path to the folder holding libscripal.so oder scripal.dll.
+The Python Scripal module is [scripal.py](/wrapper/python/scripal.py). It is not available on pip and consists of only one file. <br>
+See how to use Scripal in Python in [test.py](/wrapper/python/test.py) <br>
+Make sure to give the correct path to the Scripal shared library when calling **scripal.baseInit(path)**: under Linux the absolute path of libscripal.so (empty: /usr/lib/scripal/libscripal.so or /usr/lib64/scripal/libscripal.so), under Windows the folder holding scripal.dll (empty: the current directory).
 The function must be called once to initialize the library. <br>
-Every single thread must call **scripal.libInit(config, encoding)** to specify the entire path to the config file used (empty string for default) and the encodig of the OS environment. **scripal.ENC_DEFAULT** will denote the standard.  
+Every thread must call **scripal.libInit(config, encoding)** with the full path of the config file (empty string for the default) and the encoding of the OS environment. **scripal.ENC_DEFAULT** selects the default.  
  
 
-## run python test program 
+## run a Python test program 
 <pre>
+import os
 import sys
 import scripal
 if sys.platform == "linux":
   lpath = ""
 if sys.platform == "win32":  
   cwd = os.getcwd()
-  lpath = cwd + "\\..\\..\\win\\x64\\Debug"
+  lpath = cwd + "\\..\\..\\win\\x64\\Release\\dll"
 
 scripal.baseInit(lpath)
 scripal.libInit("", scripal.ENC_UTF8)

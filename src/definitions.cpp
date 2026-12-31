@@ -36,7 +36,8 @@ std::map<std::string, int> encNames = { \
   {"latin1",  ENC_LATIN1}, \
   {"latin2",  ENC_LATIN2}, \
   {"latin9",  ENC_LATIN9}, \
-  {"win847",  ENC_WIN874}, \
+  {"win874",  ENC_WIN874}, \
+  {"win847",  ENC_WIN874}, /* old misspelling of win874, kept for compatibility */ \
   {"win1250", ENC_WIN1250}, \
   {"win1251", ENC_WIN1251}, \
   {"win1252", ENC_WIN1252}, \

@@ -6,25 +6,25 @@
 
 * **code:** compiled Scripal instructions
 
-* **text:** text to parse
+* **text:** the text to scan
 
-* **match:** some condition is fulfilled, an operand matches portions of the text<br> 
-a match doesn't always produce a result, it's a logical condition  
+* **match:** a condition is fulfilled, an operand matches a portion of the text<br> 
+a match doesn't always produce a result, it is a logical condition  
 
-* **result:** result string and/or result positions, results are stored in an array, as CSV or JSON and returned at the end of the match process<br>
-a result may only occur in case of a match
+* **result:** result string and/or result positions; results are stored in an array, available as CSV or JSON, and returned at the end of the match process<br>
+a result only occurs in case of a match
 
-* **result region:** a result string, part of the text, with a begin and end
+* **result region:** a result string, part of the text, with a begin and an end
 
-* **result positions:** relating to results in the original text, a byte position corresponding to the result region or a virtual position (one side may be nPos)
+* **result positions:** the byte positions of a result region in the original text, or a virtual position (one side may be nPos)
 
 * **nPos:** nPos denotes an invalid position or no position  
 
-* **tags:** relating to the result, a tag describes the result 
+* **tags:** a tag describes a result 
 
-* **names:** result strings may be given a name for further use
+* **names:** result strings can be given a name for further use
 
-* **template:** a template holds part of the source to be used repeatedly
+* **template:** a template holds a part of the source to be used repeatedly
 
 
 
@@ -33,17 +33,17 @@ a result may only occur in case of a match
   |condition| operator |attributes| |operand| |(...)|  
 </pre>
 
-where |element| denotes, the element is optional or element1|element2 means, one of many can be chosen  
+where |element| means the element is optional, and element1|element2 means one of them can be chosen  
 
 * conditions are keywords controlling the program flow
 
-* operators are executed one by one, controlling the type of operation (examples: match, loop etc.)
+* operators are executed one by one and set the type of operation (examples: match, loop etc.)
 
 * an operand may be logical, a block operand, value(s), text or a name
 
-* attributes can be used to further specify the behavior of operands
+* attributes further specify the behavior of operands
 
-* controls may be found anywhere and separate operators or operands, denote operand types etc. and are often
+* controls can appear anywhere; they separate operators or operands, denote operand types etc. and are often
   special characters like ';' '"' '[' and others 
 
 
@@ -51,58 +51,60 @@ where |element| denotes, the element is optional or element1|element2 means, one
 
 - <b>match</b> opd                      : match operand(s) with text, leaving result open for more matches
   <pre>example: match 'dog'; </pre>
-  will match 'dog' at the current position in text
+  matches 'dog' at the current position in the text
 
 - <b>matchEnd</b> opd                      : match operand(s) with text and store result
   <pre>example: matchEnd 'dog'; </pre>
-  will match 'dog' at the current position in text and finalize result
+  matches 'dog' at the current position in the text and finalizes the result
 
-- <b>reset</b>                          : reset (throw away) result, next match will start new result 
+- <b>reset</b>                          : reset (throw away) the result, the next match starts a new result 
 
-- <b>end</b>                            : end result region at end of last match, store result text and/or result position, if region is open at end of text, it is stored as well, no end necessary 
+- <b>end</b>                            : end the result region at the end of the last match, store the result text and/or result position; a region still open at the end of the text is stored as well, no end necessary 
 
-- <b>endlast</b>                        : end result region before start of last match, if region is open at end of text, it is stored as well, no end necessary 
+- <b>endlast</b>                        : end the result region before the start of the last match; a region still open at the end of the text is stored as well, no end necessary 
 
-- <b>replace</b>                        : end result region at end of last match, replace last result/position with new one
+- <b>replace</b>                        : end the result region at the end of the last match, replace the last result/position with the new one
 
-- <b>name</b> text                      : result is only used as a name specified after operand, not stored. The text denoted by name may be used for further matches.
-  <pre>example: name #code#; match find ( #code# );</pre> 
-  will store the current result as label 'code' (much like a variable) and can be used for further matches
+- <b>name</b> #name#                     : the result is not stored but used as the name given after the operator. The text held by the name can be used in further matches.
+  <pre>example: match find( 'AA' repeat[3]( digit ) ); name #code#; end; match find( #code# );</pre> 
+  stores the result 'AA' plus 3 digits under the name 'code' (much like a variable), and the second match finds the next occurrence of that text<br>
+  the name is set when the result is finished, here by end
 
-- <b>nameAdd</b> text                   : result is stored and also used as a name specified after operand
+- <b>nameAdd</b> #name#                  : the result is stored and also used as the name given after the operator
 
-- <b>tag</b> text                       : tag result, results have tags with the same index to explain the result in detail
+- <b>tag</b> text                       : tag the result; each result has a tag with the same index that explains the result
   <pre>example: matchEnd 'test'; tag 'test tag' ;</pre> 
-  will store the current result under tag 'test tag' to denote the result text and position 
+  stores the current result with the tag 'test tag'<br>
+  a tag after matchEnd/end labels the result just stored, a tag before it labels the next result 
 
-- <b>setMatch</b>                       : set last operation as matched without true result for condition logic
+- <b>setMatch</b>                       : set the last operation as matched (without a result) for the condition logic
 
-- <b>setNomatch</b>                     : set last operation as not matched for condition logic
+- <b>setNomatch</b>                     : set the last operation as not matched for the condition logic
 
-- <b>loop</b>                           : repeat search in block if combined with block end {} or from the beginning of the code if not preceded by curly bracket<br>if end of text is reached, loop will break 
+- <b>loop</b>                           : repeat the block if it follows a block {}, otherwise repeat from the beginning of the code<br>the loop ends at the end of the text 
   <pre>example: match find('test'); loop;</pre> 
   or
   <pre>match 'pre'; ifMatch {match find('test'); loop;}</pre> 
 
-- <b>total</b> number                   : try to match the preceding block {} number of times, if number is not given, 1 is default<br>
-if no or less matches occurred -> reset, else the whole block is considered as a match
+- <b>total</b> number                   : the preceding block {} must match at least number times, if number is not given, 1 is the default<br>
+if there are fewer matches -> reset, else the whole block counts as a match
   <pre>example: { match find( all(letter char)); end; } total 2</pre> 
   must match at least 2 times
-- <b>moveon</b> number                  : move position pointer in text by number of code points, if number is omitted -> move ahead one code point<br> does not influence match logic 
+- <b>moveon</b> number                  : move the position pointer in the text by number code points, if number is omitted -> move ahead one code point<br> does not influence the match logic 
                                           
-- <b>exit</b>                           : quit entire process
+- <b>exit</b>                           : quit the entire process
 
 ## operator conditions
 
-- <b>ifMatch</b>                        : if last operation was a match, perform the following operation(s), either single operation or entire block in {} 
+- <b>ifMatch</b>                        : if the last operation was a match, perform the following operation, either a single operation or an entire block in {} 
 
-- <b>ifNomatch</b>                      : if last operation wasn't a match, perform the following operation(s), either single operation or entire block in {}
+- <b>ifNomatch</b>                      : if the last operation wasn't a match, perform the following operation, either a single operation or an entire block in {}
 
-- <b>ifMatched</b>                      : if any match has occurred so far, perform the following operation(s), either single operation or entire block in {}
+- <b>ifMatched</b>                      : if any match has occurred so far, perform the following operation, either a single operation or an entire block in {}
 
-- <b>ifNoMatched</b>                    : if no match has occurred so far, perform the following operation(s), either single operation or entire block in {}
+- <b>ifNoMatched</b>                    : if no match has occurred so far, perform the following operation, either a single operation or an entire block in {}
 
-- <b>else</b>                           : alternative branch either of block or previous operator
+- <b>else</b>                           : alternative branch of the previous block or operator
 
 ## operands 
 
@@ -123,7 +125,8 @@ if no or less matches occurred -> reset, else the whole block is considered as a
   - a name is of the form
    |attribute| #name#  
 
-value or number ranges are embedded in [x, x] where @ = infinity, example:  [0, @]
+value or number ranges are written as [x, y], where @ = infinity as the end, example: [0, @]<br>
+@ as the start of a range means 0: [@,10] is [0,10], it does not find negative numbers
  
 many operands push the position pointer further
 
@@ -132,19 +135,19 @@ many operands push the position pointer further
 
 '<b>text</b>', "<b>text</b>", <b>\`text\`</b>: match text<br>
 <pre>example: match ('test')</pre>
-match the word 'test'<br><br>
-So any of the three delimiters '', "", `` may be used.
-If you have text with double quotes, embed in quotes.<br>
+matches the word 'test'<br><br>
+Any of the three delimiters '', "", `` can be used.
+To match text with double quotes, delimit it with single quotes.<br>
 example: ' it is no "surprise" '<br>
 
 special attributes: ~
 
 ##  name operand 
 
-\#<b>name</b>\# : match text held in given name
+\#<b>name</b>\# : match the text held in the given name
 
 <pre>example: match (#ph#)</pre>
-match the word held in placeholder called 'ph'<br><br>
+matches the text held in the name 'ph'<br><br>
 special attributes: ~
 
 ## number or number range 
@@ -153,149 +156,149 @@ attribute <b>number</b> or
 
 attribute <b>[number min,number max]</b>
 
-<pre>example: match [3,5]</pre>
-match all numbers >= 3 and <= 5   
-The number must not be directly preceded by a letter or a digit, as in '100 times' or 'I was born in 1989.'
+<pre>example: match ([3,5])</pre>
+matches all numbers >= 3 and <= 5   
+The number must not be directly preceded by a letter or a digit; numbers as in '100 times' or 'I was born in 1989.' are found.
 Letters may follow the number, so numbers with units are found: '10am', '45kg' and '7.5kg' give 10, 45 and 7.5.
-To find numbers preceded by letters, as in 'A17', 'ID45ctx' or 'hgf-300-GHT', use the embedded attribute (digits only, no decimal point).
+To find numbers preceded by letters, as in 'A17', 'ID45ctx' or 'hgf-300-GHT', use the attribute embedded (digits only, no decimal point).
 This check only applies while searching: if the number directly follows text matched by the previous operand, that text belongs to the operand and is not checked. 'ATX-' int[103,206] finds 'ATX-103' and 'ATX' int[103,206] finds 'ATX103' (since version 1.0.7).
-For hexadecimal numbers like '0xff6a' use embedded hex.
-Decimal point in Scripal is always '.', example: 0.355. A decimal point in text to scan is set in the config, may be locale specific.    
+For hexadecimal numbers like '0xff6a', use embedded hex.
+The decimal point in Scripal source is always '.', example: 0.355. The decimal point of the scanned text is set in the config and may be locale specific.    
 The range start must not be greater than the range end, [10,1] is a compile error. Use @ for an open end, example: [1900,@]   
-special attributes: hex, oct, bin, embedded
+special attributes: int, hex, oct, bin, embedded
 
 ## logical operand
 
-logical operands don't set results themselves but combine or test other operands 
+logical operands don't set results themselves, they combine or test other operands 
 
-- <b>all</b>(opd1 opd2..)                : match all operands in a consecutive order (row), from current position on (logical 'and') 
-default operand!, if no operand is given only a term (xx ), the 'all' operand is assumed as default 
+- <b>all</b>(opd1 opd2..)                : match all operands in consecutive order, from the current position on (logical 'and') 
+the default operand: if only a group (xx ) is given, 'all' is assumed 
   <pre>example: all('my' blank 'friend' blank 'Greg')</pre>
-  will match only if all terms in this order are given 'my friend Greg' 
+  only matches if all terms are found in this order: 'my friend Greg' 
 
-- <b>any</b>(opd1 opd2..)                : must match any one of the operands (logical 'or')  
+- <b>any</b>(opd1 opd2..)                : match any one of the operands (logical 'or')  
   <pre>example: any('cat' 'dog' 'hamster' 'tyrannosaurus rex')</pre> 
-  will match if any one of the terms occur
+  matches if any one of the terms occurs
 
-- <b>each</b>(opd1 opd2..)               : match (as long as operand matches in consecutive order -> continue...) 
+- <b>each</b>(opd1 opd2..)               : match the operands in consecutive order as long as they match 
   <pre>example: each('my' blank 'cat' blank 'is' blank 'hungry')</pre> 
-  will match if 'my', 'my cat', also 'my cat is' etc. is found.
-  'each' matches as long as possible in the order given
+  is meant to match 'my', 'my cat', 'my cat is' etc.<br>
+  'each' matches as long as possible in the given order
 
-- <b>every</b>(opd1 opd2..)              : find all text/logical in any order , set position to last found (if found)
+- <b>every</b>(opd1 opd2..)              : match the operands in any order, set the position to the last one found (if found)
   <pre>example: every('dog' 'cat' 'hamster')</pre> 
-  will match 'dog', also 'cat' and 'dog', also 'dog' and 'cat', the order is not relevant, the 'every' operand matches as long as possible in any order
+  matches 'dog', also 'cat' and 'dog', also 'dog' and 'cat'; the order is not relevant, 'every' matches as long as possible in any order
 
-- <b>find</b>(opd1 opd2..)               : continue to parse until all operands match, move position pointer to first match 
+- <b>find</b>(opd1 opd2..)               : scan until all operands match, move the position pointer to the first match 
   <pre>example: find('dog')</pre>
-  will move the position pointer until 'dog' is found
+  moves the position pointer until 'dog' is found
 
-- <b>findAt</b>[min|,max|] (opd1 opd2..) : continue to parse until all operands match starting min characters from current position on, up to max characters from current position, move position pointer to first match 
+- <b>findAt</b>[min|,max|] (opd1 opd2..) : like find, but the match must start min to max characters from the current position, move the position pointer to the first match 
   <pre>example: findAt[1,5] ('dog')</pre> 
-  will move the position pointer until 'dog' is found, only if it the term is found 1 up to 5 characters from the current position on
+  moves the position pointer to 'dog', but only if the term starts 1 to 5 characters from the current position
                                  
-- <b>break</b> (opd1 opd2..)            : break parent operand if all suboperands match
+- <b>break</b> (opd1 opd2..)            : break the parent operand if all sub operands match
   <pre>example: find( break('cat') 'dog')</pre> 
-  will look for the term 'dog' , but if 'cat' is found, the find operation will be aborted
+  looks for the term 'dog', but if 'cat' is found first, the find operation is aborted
 
-- <b>repeat</b>[min,max] (opd1 opd2..) : operation must match all sub operands minimum min, maximum max times, use '@' to denote infinite , if no range is given -> repeat as long as all sub operands match       
+- <b>repeat</b>[min,max] (opd1 opd2..) : all sub operands must match at least min and at most max times, use '@' for infinite; without a range -> repeat as long as all sub operands match       
   <pre>example: repeat[1,3] (space)</pre>
-  will succeed if at least one and up to three spaces haven been found
+  succeeds if one to three spaces are found (more spaces are not included)
 
-- embedded|int|bin|oct|hex <b>isNumber</b>|[min,max]|(opd1)    : does opd1 correspond to a  number?<br>if [min,max] is specified in given range? 
-  <pre>example: int isNumber()</pre> 
-  will succeed if the entire match is an integer number<br>
-  see attribute description further down 
+- embedded|int|bin|oct|hex <b>isNumber</b>|[min,max]|(opd1)    : is the match of opd1 a number?<br>if [min,max] is given: is it in this range? 
+  <pre>example: int isNumber( repeat[1,@](digit) )</pre> 
+  succeeds if the entire match is an integer number<br>
+  see the attribute description further down 
 
-- <b>isWord</b>(opd1)                    : does opd1 correspond to word
+- <b>isWord</b>(opd1)                    : is the match of opd1 a whole word?
   <pre>example: isWord('grape' any(eow 's' 'fruit'))</pre> 
-  will succeed if the sole words 'grape' (eow), 'grapes' or 'grapefruit' have been found<br>
+  succeeds for the whole words 'grape' (eow), 'grapes' or 'grapefruit'<br>
   without eow the word 'grape' would not be found
 
-- <b>isUpper</b>(opd1)                   : is result in opd1 all upper case?
+- <b>isUpper</b>(opd1)                   : is the match of opd1 all upper case?
   <pre>example: isUpper('GRAPE')</pre> 
-  will succeed if the sole word 'GRAPE' is all in upper case
+  succeeds if the word 'GRAPE' is all upper case
 
-- <b>isLower</b>(opd1)                   : is result in opd1 all lower case?
+- <b>isLower</b>(opd1)                   : is the match of opd1 all lower case?
   <pre>example: isLower('grape')</pre> 
-  will succeed if the sole word 'grape' is all in lower case
+  succeeds if the word 'grape' is all lower case
 
 ## block operand
 
 block operands set matches and results 
 
-- <b>space</b> : match if text is single space
+- <b>space</b> : match a single space
 
-- <b>blank</b> : match all contiguous white space in text 
+- <b>blank</b> : match all contiguous white space in the text 
 
 - <b>char</b>\[begin[, end]] : match any code point<br> 
-                                           if single single value or range is specified -> match Unicode value or range   
+                                           if a single value or a range is given -> match this Unicode value or range   
   <pre>example: match char</pre>
-  match any single character 
+  matches any single character 
   <pre>example: match (char[65])</pre>
-  match character 'A'
+  matches the character 'A'
   <pre>example: match (char[65,67])</pre>
-  match character 'A', 'B' or 'C'
+  matches the character 'A', 'B' or 'C'
 
-- <b>letter</b> : match if text is a letter, that is a character which is part of an alphabet
+- <b>letter</b> : match a letter, that is a character which is part of an alphabet
 
-- <b>digit</b> : match if text is a digit, recognizes digits in most languages, not just 0,1,2..., see **config.translateDigits**  
+- <b>digit</b> : match a digit, recognizes digits in most scripts, not just 0,1,2..., see **config.translateDigits**  
 
-- <b>word</b> : match if text is any word
+- <b>word</b> : match any word
 
-- <b>bos</b> : match beginning of sentence, first non-space character in a sentence<br>
-BOM does not count as sentence begin<br>
-sentences start at the beginning of text and after EOS markers<br>                                       (only returns position [pos, nPos)]
+- <b>bos</b> : match the beginning of a sentence, the first non-space character in a sentence<br>
+a BOM does not count as the beginning of a sentence<br>
+sentences start at the beginning of the text and after end-of-sentence markers<br>                                       (only returns the position [pos, nPos])
                                           
-- <b>eos</b> : match end of sentence sequence, that is EOF markers like '.'
+- <b>eos</b> : match an end-of-sentence sequence, that is markers like '.' (see config.sentenceEnd)
                                           
-- <b>bol</b> : match beginning of line (includes beginning of text, if first character)<br>                                       might be BOM if present, the BOM marks the beginning of the first line<br>
-(only returns position [pos,nPos])                                    
+- <b>bol</b> : match the beginning of a line (includes the beginning of the text)<br>                                       might be a BOM if present, the BOM marks the beginning of the first line<br>
+(only returns the position [pos,nPos])                                    
 
-- <b>eol</b> : match all consecutive end-of-line control characters like linefeed
+- <b>eol</b> : match all consecutive end-of-line control characters like line feed
 
-- <b>bot</b> : match begin of text, first byte in text (might be start of BOM if present)<br>
-(only returns position [pos,nPos])
+- <b>bot</b> : match the beginning of the text, the first byte (might be the start of a BOM if present)<br>
+(only returns the position [pos,nPos])
 
-- <b>eot</b> : match end of text, position after last byte in text<br>
-(only returns position [nPos,pos])
+- <b>eot</b> : match the end of the text, the position after the last byte<br>
+(only returns the position [nPos,pos])
 
-- <b>bow</b> : match beginning of word<br>
-(only returns position [pos,nPos]) 
+- <b>bow</b> : match the beginning of a word<br>
+(only returns the position [pos,nPos]) 
 
-- <b>eow</b> : match end of word (that is character after word)
-(only returns position [nPos,pos]) 
+- <b>eow</b> : match the end of a word (that is the character after the word)<br>
+(only returns the position [nPos,pos]) 
 
-- <b>bomark</b> : match byte order mark  
+- <b>bomark</b> : match a byte order mark  
 
-- <b>move</b>[count] : move position pointer count characters ahead<br> 
-expand result region 
+- <b>move</b>[count] : move the position pointer count characters ahead and expand the result region<br> 
+move is an operand: 'match find( 'pass' move[2] letter )' finds 'pass12x'; the operator to move without a match is moveon 
                                            
 ## operand attributes
 
-attributes further specify the behaviour of operands 
+attributes further specify the behavior of operands 
 
 An attribute needs an operand after it: 'find( int )' is a compile error ("attribute without operand"), write 'find( int[0,@] )'.
 int and embedded apply to numbers, number ranges and isNumber, hex, oct and bin also to digit; on any other operand they are a compile error (since version 1.0.9).
 
 - <b>~</b>                               : ignore case<br>(use for text matching only)
   <pre>example: match (~'dog')</pre> 
-  will match 'dog' case insensitive, 'Dog' will match as well  
+  matches 'dog' case-insensitively, 'Dog' matches as well  
 
-- <b>!</b>                               : logical not, match for exclusion (mismatch)
+- <b>!</b>                               : logical not, match by exclusion (mismatch)
   <pre>example: match (!'dog')</pre> 
-  will match any text but 'dog'
+  matches any text but 'dog'
 
-- <b>int</b>                             : match integer number, clearly distinguishable as an integer in the text. That is not preceded by letters, and not followed by a decimal point unless end of sentence. Letters may follow, as in '145kg'.<br>
+- <b>int</b>                             : match an integer number that is clearly an integer in the text: not preceded by letters, and not followed by a decimal point unless at the end of a sentence. Letters may follow, as in '145kg'.<br>
 (use for number matching only)
   <pre>example: match (int 145)</pre> 
-  will match the number 145 in '145', '145kg' or '145.' at the end of a sentence, not 145.13 or -145'
+  matches the number 145 in '145', '145kg' or '145.' at the end of a sentence, not in 145.13 or -145
 
 - <b>embedded</b>                        : match a natural number (digits only) anywhere, also embedded in words, phrases or any characters<br>
-  <pre>example: match (embedded 145)</pre> 
-  will match 'a145b' or '.145.' at the end of a sentence<br>
+  <pre>example: match find(embedded 145)</pre> 
+  finds 145 in 'a145b' or '.145.'<br>
   an embedded number consists of digits only: in '7.5' the numbers 7 and 5 are found separately<br>
-  a sign is ignored if no negative numbers are searched: embedded[0,1000] finds 300 in 'hgf-300-GHT' (and 42 in '-42'), embedded[-1000,1000] finds -300<br>
+  a sign is ignored if no negative numbers are searched for: embedded[0,1000] finds 300 in 'hgf-300-GHT' (and 42 in '-42'), embedded[-1000,1000] finds -300<br>
   with hex, oct or bin an embedded number must not be preceded or followed by a letter, since letters may be digits there: 'embedded hex' finds '1F' in '0x1F', but not 'b' in 'but' or 'e' in 'value'. Only the prefixes 0x, 0o and 0b may come directly before the number (since version 1.0.7).<br>
   words made of hex digits only, like 'cafe', 'bad' or 'beef', are valid hex numbers and are found
 
@@ -311,40 +314,40 @@ int and embedded apply to numbers, number ranges and isNumber, hex, oct and bin 
 (use for number matching only)
   <pre>example: match (bin 01001)</pre> 
 
-- <b>at</b>                              : conditional match, set position pointer to begin of match but produce no result  
+- <b>at</b>                              : conditional match, set the position pointer to the beginning of the match but produce no result  
   <pre>example: match (find (at 'test'))</pre>
-  will find the word 'test' and set match condition to true, but no result<br> 
+  finds the word 'test' and sets the match condition to true, but produces no result<br> 
   the position pointer is at the first 't' of 'test'
 
-- <b>skip</b>                            : conditional match, set position pointer to end of match but produce no result
+- <b>skip</b>                            : conditional match, set the position pointer to the end of the match but produce no result
   <pre>example: match (find (skip 'test'))</pre> 
-  will find the word 'test' and set match condition to true, but no result<br> 
+  finds the word 'test' and sets the match condition to true, but produces no result<br> 
   the position pointer is after the last 't' of 'test'
 
-- <b>test</b>                            : conditional match, don't set position pointer and produce no result
+- <b>test</b>                            : conditional match, don't move the position pointer and produce no result
   <pre>example: match (find (test 'is')); ifMatch match find ('contained')</pre>
-  find the word 'contained' only if anywhere in the text the word 'is' was found, only match condition is set to true
+  finds the word 'contained' only if the word 'is' occurs anywhere in the text; test only sets the match condition
 
-- <b>try</b>                             : if match then include, but operand matches in any case, that is the match condition is true
+- <b>try</b>                             : include the operand if it matches, but the match condition is true in any case
   <pre>example: match (try 'dog')</pre> 
-  will match 'dog', but will also match if 'dog' ist not found  
-  try will include text but only if possible, in any case the condition is fulfilled
+  matches 'dog', but also matches if 'dog' is not found  
+  try includes the text if possible, in any case the condition is fulfilled
 
-- <b>last</b>                            : set the last condition in a repetitive operand, the last loop must fulfill the condition
+- <b>last</b>                            : set the condition for the last repetition of a repetitive operand, the last repetition must fulfill it
   <pre>example: match repeat[2,@]( last ~'S' letter )</pre> 
-  will match all contiguous letters, the last letter must be 's' or 'S'
+  matches all contiguous letters, the last letter must be 's' or 'S'
 
-- <b>notlast</b>                         : set the last condition in a repetitive operand, the last loop must not fulfill the condition
+- <b>notlast</b>                         : set the condition for the last repetition of a repetitive operand, the last repetition must not fulfill it
   <pre>example: match repeat[2,@]( notlast ~'S' letter )</pre> 
-  will match all contiguous letters, the last letter cannot be 's' or 'S'
+  matches all contiguous letters if the last letter is not 's' or 'S' ('dog' matches, 'dogs' does not)
 
-- <b>unless</b>                          : set condition previous to the current match
+- <b>unless</b>                          : a condition for the text before the current match
   <pre>example: match ( unless 'honey ' 'bee' )</pre> 
-  will match the word 'bee' if not preceded by 'honey '
+  matches the word 'bee' if it is not preceded by 'honey '
  
 ## controls 
 
-controls have various functions, grouping operator blocks, ending lines etc.
+controls have various functions: grouping operator blocks, ending lines etc.
 
 - <b>{}</b>                              : operator block
 
@@ -358,24 +361,24 @@ controls have various functions, grouping operator blocks, ending lines etc.
 
 ## results  
 
-Scripal is UTF-8 based, all internals use this encoding. Results are byte positions! not character positions, since they are quite useless for further processing in many programming languages.
-Results regions may be open!, that is only one side is a byte position, denotig every character from here [byte pos, nPos] or up to here [nPos, byte pos]. nPos represents the NULL position.
+Scripal is UTF-8 based, all internals use this encoding. Result positions are byte positions, not character positions, since character positions are of little use for further processing in many programming languages.
+Result regions may be open, that is only one side is a byte position, denoting everything from here [byte pos, nPos] or up to here [nPos, byte pos]. nPos represents the NULL position.
 **Result positions are related to the position in the UTF-8 representation of the text.** <br>
-If the character encoding is different, positions cost time to be calculated, they are set to NaN (not a number). Set **config.positionType** to  POS_OFFSET for byte positions in the native encoding or POS_COUNT for character count (0...).
-These last two settings produce extra proccesing time, use if positions are needed.
-nPos and is denoted as -1 in JSON results, NaN as -2. In other result types , the words are written out.
+If the character encoding is different, positions take time to calculate, so they are set to NaN (not a number). Set **config.positionType** to POS_OFFSET for byte positions in the native encoding or POS_COUNT for character counts (0...).
+These two settings take extra processing time, use them if the positions are needed.
+nPos is written as -1 in JSON results, NaN as -2. In the other result formats, the words are written out.
 
-Example: position [2,7] means the result expands over bytes 2 up to 7, so 7 would by the last byte of the last code point of the result region.<br>
-Virtual positions are open ranges: 
-For example: In case of operand 'bow' (begin of word), only the byte position is returned with an end, no region is involved:  [8,nPos] would indicate, the word starts at byte position 8.<br>
-Results are held in arrays or may be obtained in JSON or CSV format. 
+Example: the position [2,7] means the result spans bytes 2 to 7, so 7 is the last byte of the last code point of the result region.<br>
+Virtual positions are open ranges. 
+For example, for the operand 'bow' (begin of word) only the start position is returned, no region is involved: [8,nPos] means the word starts at byte position 8.<br>
+Results are held in arrays or can be obtained in JSON or CSV format. 
 
 ## templates 
 
 <b>\<name = template\></b>                       : denote template
 
-Templates are used for repetitive expressions, like macros. By specifying the name of the  template you use a certain code fragment several times.
-A change in the template causes a change in all instances.
+Templates are used for repeated expressions, like macros. By giving the name of the template, you use a code fragment several times.
+A change in the template changes all instances.
 
 <pre>< roadMarker = { any( ~'avenue' ~'ave.' ~'road' ~'street' ~'boulevard'  ~'drive'  ~'lane' ) } >  
 match find( int[1,10000] blank repeat[1,3]( !( < roadMarker > ) word ) blank < roadMarker > ) 
@@ -384,31 +387,31 @@ ifMatch {
 } 
 </pre>
 defines **roadMarker** as a template to match any road type<br>
-the entire expression will match an address like 
+the entire expression matches an address like 
 **1007 Mountain Drive, 63527 Gotham City**  
   
-define a template in the source by using  
+define a template in the source with  
 <pre>< name = { code } ></pre>
 
 templates may have arguments 
 <pre> <1> <2> ..</pre>
 <pre>example: < person  = { match find ( <1> space <2>) } > </pre>
-which will be substituted by caller arguments in: <br>
+which are replaced by the caller's arguments in: <br>
 <pre>< person {'mike'}{'myers'} ></pre>
 
-<1> and <2> in template person will be substitued with **'mike'** and **'myers'**
-so template **person** will match for first name and surname 
+<1> and <2> in the template person are replaced by **'mike'** and **'myers'**
+so the template **person** matches the first name and surname 
 
 ## configuration
 
-The configuraton data can be set by special methods. The configuration is thread bound, all Scripal objects in a thread share the same configuration.
-Configuration data may be specified at the beginning of source in %xxxxx%, and this configuration is only used for the given object.<br> 
+The configuration can be set with special methods. The configuration is bound to a thread: all Scripal objects in a thread share the same configuration.
+Configuration data can also be given at the beginning of the source as % = { ... }; this configuration is only used for that object.<br> 
 <pre>example: % = { "showCode" : true, "posSign" : "+"  } </pre>
 
-If a config file exists at the default location, it is used implicitly. Create by calling 
+If a config file exists at the default location, it is used implicitly. Create it by calling 
 <pre>scripal -c reset</pre>
 
-default path is:<br>
+the default path is:<br>
 **Linux** : ~/.config/scripal/scripal.cnf<br>
 **MS Windows** : .\scripal.cnf<br>
 
@@ -420,88 +423,86 @@ config values:
 
 - showCode                               : boolean, show compiled code (default: false)
 
-- measureTime                            : boolean, if true measure process time in milliseconds (default: false)
+- measureTime                            : boolean, if true, measure the process time in milliseconds (default: false)
 
 - useEmpty                               : boolean, also store empty results in replace/split operations (default: false)
 
-- translateDigits                        : boolean, set true to convert digits in current language to 0,1 .. slight performance penalty (default: 
-false)
+- translateDigits                        : boolean, set true to convert digits of the current language to 0,1 .., slight performance penalty (default: false)
 
-- verboseResult                          : boolean, set true for very explicit results (default: false)
+- verboseResult                          : boolean, set true for very detailed results (default: false)
 
-- decimalPoint                           : character, decimal point in current language (default: '.')
+- decimalPoint                           : character, decimal point of the current language (default: '.')
 
-- thousandsSep                           : character, thousands separator in current language (default: ',')
+- thousandsSep                           : character, thousands separator of the current language (default: ',')
 
-- posSign                                : character, + sign in current language (default: '+')
+- posSign                                : character, + sign of the current language (default: '+')
 
-- negSig                                 : character, - sign in current language (default: '-')
+- negSign                                : character, - sign of the current language (default: '-')
 
-- encoding                               : integer, best fit encoding used in environment (default: ENC_DEFAULT to guess best encoding), see paragraph **encodings** further down 
+- encoding                               : integer, encoding used in the environment (default: ENC_DEFAULT to guess the best encoding), see the section **encodings** further down 
 
-- logEncoding                            : integer, encoding used in logging (file or console) (default: ENC_DEFAULT to guess best encoding), see paragraph **encodings** further down 
+- logEncoding                            : integer, encoding used for logging (file or console) (default: ENC_DEFAULT to guess the best encoding), see the section **encodings** further down 
 
-- maxFileSize                            : integer, maximum size of file to load in MB used in file matching, prevent out-of-memory errors (default: 1000) 
+- maxFileSize                            : integer, maximum size in MB of a file to load for file matching, prevents out-of-memory errors (default: 1000) 
 
 - patternNearest                         : integer, pattern used for nearest match (default: PATTERN_LEVENPLUS_WORD)<br>
 PATTERN_LEVEN_WORD = 1 : Levenshtein distance, find similar word<br>
 PATTERN_LEVENPLUS_WORD = 2: Levenshtein distance, optimized for word match<br>
 PATTERN_LEVEN = 3 : Levenshtein distance, find similar phrase<br>
 PATTERN_JARO = 100 : Jaro distance, find similar phrase<br>
-PATTERN_JARO_WINKLER = 101 : Jaro Winkler distance, find similar phrase<br>
-PATTERN_JARO_WINKLER_WORD = 102 : Jaro Winkler distance, find similar word<br>
+PATTERN_JAROWINKLER = 101 : Jaro-Winkler distance, find similar phrase<br>
+PATTERN_JAROWINKLER_WORD = 102 : Jaro-Winkler distance, find similar word<br>
 
 - patternBlock                           : integer, pattern used for block match (default: PATTERN_JARO)<br>
-PATTERN_JARO = 100 : Jaro distance, compare block using Jaro distance<br>
-PATTERN_JARO_WINKLER = 101 : Jaro Winkler distance,  compare block using Jaro-Winkler distance<br>
-PATTERN_JARO_WINKLER_WORD = 102 : Jaro Winkler distance, compare block using Jaro-Winkler word based distance<br>
+PATTERN_JARO = 100 : Jaro distance, compare blocks using the Jaro distance<br>
+PATTERN_JAROWINKLER = 101 : Jaro-Winkler distance, compare blocks using the Jaro-Winkler distance<br>
+PATTERN_JAROWINKLER_WORD = 102 : Jaro-Winkler distance, compare blocks using the word based Jaro-Winkler distance<br>
 
-- positionType = type of result positions, (default : POS_UTF8)<br>
-POS_UTF8 = 1: result positions relate to UTF-8 or are NaN if other encoding is used (fast)<br>
-POS_OFFSET = 2: result positions relate to native encoding of text and is byte offset<br>
-POS_COUNT = 3:  result position relates to character count (0,1..)<br>
+- positionType                           : integer, type of result positions (default: POS_UTF8)<br>
+POS_UTF8 = 1: result positions are UTF-8 byte offsets, or NaN if another encoding is used (fast)<br>
+POS_OFFSET = 2: result positions are byte offsets in the native encoding of the text<br>
+POS_COUNT = 3: result positions are character counts (0,1..)<br>
 
-- logChannel                             : string, log channel to use, 'default', 'stdout', 'buffer' or a filename (default : 'default')
-                                           default setting: log to stdout in Scripal binary, don't log in Scripal library   
+- logChannel                             : string, log channel to use, 'default', 'stdout', 'buffer' or a file name (default: 'default')<br>
+                                           'default': log to stdout in the Scripal binary, don't log in the Scripal library   
 
-- pdfReader                              : string, path to binary pdftotext (see install document)
-(default : 'pdftotext')
+- pdfReader                              : string, path to the binary pdftotext (see the install document) (default: 'pdftotext')
 
-- frmReader                              : string, path to binary pandoc (see install document)(default : 'pandoc')
+- frmReader                              : string, path to the binary pandoc (see the install document) (default: 'pandoc')
 
-- appPath                                : string, path to application data (templates)(default : './' under Windows, '~/.config/scripal under Linux)
+- appPath                                : string, path to application data (templates) (default: '/usr/lib/scripal' or '/usr/lib64/scripal' under Linux, '..\\..\\' under Windows)
 
-- sentenceEnd                            : array, sentence end signs (default: '.', '!', '?')
+- sentenceEnd                            : array, end-of-sentence signs (default: '.', '!', '?')
 
 - separators                             : array, word separators (default: ' ', '.', '!', '?', ',', ';', ':', '/', '(', ')', '[', ']', '{', '}')
 
-- abbreviations;                          : array, abbreviations to distinguish word and end of sentence (default: empty set)
+- abbreviations                          : array, abbreviations to distinguish a word from the end of a sentence (default: empty)
 
 ##  encodings
 
 Scripal uses UTF-8 internally, so matching a UTF-8 string or file is the fastest operation. 
-It does support various other encodings: UTF-16BE, UTF-16LE, UTF-32BE, UTF-32LE, Latin and Windows codepages. 
+It supports various other encodings: UTF-16BE, UTF-16LE, UTF-32BE, UTF-32LE, Latin and Windows code pages. 
 
 The internal encodings are:
 
-* ENC_DEFAULT  = 1   , use encoding specified in config.encoding, be careful: the encoding of a console is sometimes not specified, we recommend using Windows Terminal and PowerShell with UTF-8 encoding  
+* ENC_DEFAULT  = 1   , use the encoding given in config.encoding; for files, a byte order mark (UTF-8, UTF-16, UTF-32) is detected first. Be careful: the encoding of a console is sometimes not specified, we recommend Windows Terminal and PowerShell with UTF-8 encoding  
 * ENC_UTF8     = 2   , UTF-8
 * ENC_UTF16L   = 3   , UTF-16LE
 * ENC_UTF16B   = 4   , UTF-16BE
 * ENC_UTF32L   = 5   , UTF-32LE
 * ENC_UTF32B   = 6   , UTF-32BE
-* ENC_ASCII    = 10  , ASCII 
+* ENC_ASCII    = 10  , ASCII, extended ASCII (up to 255)
 * ENC_CP932    = 11  , CP932 DBCS, Japanese characters
-* ENC_CP936    = 12  , CP93 6DBCS, simple Chinese characters
+* ENC_CP936    = 12  , CP936 DBCS, simplified Chinese characters
 * ENC_CP949    = 13  , CP949 DBCS, Korean characters
-* ENC_CP950    = 14  , CP505 DBCS, Chinese Big5 characters
-* ENC_LATIN1   = 30  , West Europe Latin-1, ISO 8859-15
-* ENC_LATIN2   = 31  , Middle Europe Latin-2, ISO 8859-15
-* ENC_LATIN9   = 32  , West Europe Latin-9, ISO 8859-15
+* ENC_CP950    = 14  , CP950 DBCS, traditional Chinese characters (Big5)
+* ENC_LATIN1   = 30  , Western Europe Latin-1, ISO 8859-1
+* ENC_LATIN2   = 31  , Central Europe Latin-2, ISO 8859-2
+* ENC_LATIN9   = 32  , Western Europe Latin-9, ISO 8859-15
 * ENC_WIN874   = 50  , Windows Codepage 874, Thai characters
-* ENC_WIN1250  = 51  , Windows Codepage 1251, Middle Europe
+* ENC_WIN1250  = 51  , Windows Codepage 1250, Central Europe
 * ENC_WIN1251  = 52  , Windows Codepage 1251, Cyrillic
-* ENC_WIN1252  = 53  , Windows Codepage 1252, West Europe
+* ENC_WIN1252  = 53  , Windows Codepage 1252, Western Europe
 * ENC_WIN1253  = 54  , Windows Codepage 1253, Greek
 * ENC_WIN1254  = 55  , Windows Codepage 1254, Turkish
 * ENC_WIN1255  = 56  , Windows Codepage 1255, Hebrew

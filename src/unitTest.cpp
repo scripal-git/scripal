@@ -988,6 +988,32 @@ void unitTestFixes() {
     clearError();
   }
 
+  // C interface config functions: exported, index checked, list values converted to UTF-8
+  {
+    int oldEncoding = encoding;
+    std::vector<std::string> saved;
+    const char* val = NULL;
+    int valLen = 0;
+    for (int i = 0; configGetPart("abbreviations", 13, i, &val, &valLen); ++i)
+      saved.push_back(std::string(val, valLen));
+    checkFix("configGetPart out of range", !configGetPart("abbreviations", 13, (int)saved.size(), &val, &valLen)
+      && !configGetPart("abbreviations", 13, -1, &val, &valLen));
+    checkFix("configClear unknown key", !configClear("noSuchKey", 9));
+    setEncoding(ENC_LATIN1);
+    configClear("abbreviations", 13);
+    configAddPart("abbreviations", 13, "Stra\xdf" "e", 6);
+    setEncoding(ENC_UTF8);
+    std::string got;
+    if (configGetPart("abbreviations", 13, 0, &val, &valLen))
+      got = std::string(val, valLen);
+    checkFix("configAddPart Latin-1 value", got == "Stra\xc3\x9f" "e", got);
+    configClear("abbreviations", 13);
+    for (auto &part : saved)
+      configAddPart("abbreviations", 13, part.c_str(), (int)part.size());
+    deletePtr(val);
+    encoding = oldEncoding;
+  }
+
   std::filesystem::remove_all(base, ec);
   output(fixFailures == 0 ? "\nall fix checks passed\n" : "\n" + std::to_string(fixFailures) + " fix check(s) FAILED\n");
 }

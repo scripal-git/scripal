@@ -409,7 +409,7 @@ bool splitFile(int aObjID, const char* aFileIn, int aFileInLen, const char* aFil
 } 
 
 // ****************************************************************************
-// search in files, results will be global (object ID = 0)
+// search in files, the results are stored in the object
 // aObjID                          - Scripal object ID
 // aPath, aPathLen                 - path to search    
 // aDirExtension,aDirExtensionLen  - file types to search for in directories (default: "*")
@@ -452,11 +452,11 @@ int getResultSize(int aObjID) {
 // aEncoding     - encoding
 // aMatchType    - match type
 // aPositionType - position type
-// return        - no of results
+// return        - true if result exists
 // ****************************************************************************
 LIB_CTYPE bool getResultSpecs(int aObjID, int aIndex, int* aEncoding, int* aMatchType, int* aPositionType) {
   try {
-    if (aIndex >= (int)objects.at(aObjID)->obj->results.positions.size())
+    if (aIndex < 0 || aIndex >= (int)objects.at(aObjID)->obj->results.positions.size())
       return(false);
     *aEncoding  = objects.at(aObjID)->obj->results.encoding; 
     *aMatchType = objects.at(aObjID)->obj->results.matchType; 
@@ -470,14 +470,14 @@ LIB_CTYPE bool getResultSpecs(int aObjID, int aIndex, int* aEncoding, int* aMatc
 
 // ****************************************************************************
 // get object result string
-// aObjID               - Scripal object ID or 0 for global results
+// aObjID               - Scripal object ID
 // aIndex               - result index  
 // aResult, aResultLen  - result
 // return     - true if result exists
 // ****************************************************************************
 bool getResultStr(int aObjID, int aIndex, const char** aResult, int* aResultLen) {
   try {
-    if (aIndex >= (int)objects.at(aObjID)->obj->results.size())
+    if (aIndex < 0 || aIndex >= (int)objects.at(aObjID)->obj->results.size())
       return(false);
     iMemory.addBuffer(objects.at(aObjID)->obj->results.text[aIndex], aResult, aResultLen);
     #ifdef DEBUG_SCRIPAL
@@ -493,14 +493,14 @@ bool getResultStr(int aObjID, int aIndex, const char** aResult, int* aResultLen)
 
 // ****************************************************************************
 // get object result filename
-// aObjID               - Scripal object ID or 0 for global results
+// aObjID               - Scripal object ID
 // aIndex               - result index  
 // aResult, aResultLen  - result
 // return     - true if result exists
 // ****************************************************************************
 bool getResultFileName(int aObjID, int aIndex, const char** aResult, int* aResultLen) {
   try {
-    if (aIndex >= (int)objects.at(aObjID)->obj->results.size())
+    if (aIndex < 0 || aIndex >= (int)objects.at(aObjID)->obj->results.size())
       return(false);
     iMemory.addBuffer(objects.at(aObjID)->obj->results.fileNames[aIndex], aResult, aResultLen);
     #ifdef DEBUG_SCRIPAL
@@ -516,14 +516,14 @@ bool getResultFileName(int aObjID, int aIndex, const char** aResult, int* aResul
 
 // ****************************************************************************
 // get object result tag
-// aObjID               - Scripal object ID or 0 for global results
+// aObjID               - Scripal object ID
 // aIndex               - result index  
 // aResult, aResultLen  - result
 // return     - true if result exists
 // ****************************************************************************
 bool getResultTag(int aObjID, int aIndex, const char** aResult, int* aResultLen) {
   try {
-    if (aIndex >= (int)objects.at(aObjID)->obj->results.size())
+    if (aIndex < 0 || aIndex >= (int)objects.at(aObjID)->obj->results.size())
       return(false);
     iMemory.addBuffer(objects.at(aObjID)->obj->results.tags[aIndex], aResult, aResultLen);
     #ifdef DEBUG_SCRIPAL
@@ -539,7 +539,7 @@ bool getResultTag(int aObjID, int aIndex, const char** aResult, int* aResultLen)
 
 // ****************************************************************************
 // get object result byte position
-// aObjID     - Scripal object ID or 0 for global results
+// aObjID     - Scripal object ID
 // aIndex     - result index  
 // aPosStart  - position start
 // aPosEnd    - position end
@@ -548,7 +548,7 @@ bool getResultTag(int aObjID, int aIndex, const char** aResult, int* aResultLen)
 bool getResultPos(int aObjID, int aIndex, int* aPosStart, int* aPosEnd) {
   *aPosStart = 0;*aPosEnd = 0; 
   try {
-    if (aIndex >= (int)objects.at(aObjID)->obj->results.positions.size())
+    if (aIndex < 0 || aIndex >= (int)objects.at(aObjID)->obj->results.positions.size())
       return(false);
     *aPosStart = posToInt(objects.at(aObjID)->obj->results.positions[aIndex][0]); 
     *aPosEnd   = posToInt(objects.at(aObjID)->obj->results.positions[aIndex][1]);
@@ -565,7 +565,7 @@ bool getResultPos(int aObjID, int aIndex, int* aPosStart, int* aPosEnd) {
 
 // ****************************************************************************
 // get object result rating (block and nearest))
-// aObjID     - Scripal object ID or 0 for global results
+// aObjID     - Scripal object ID
 // aIndex     - result index  
 // aRating    - rating 0..1 
 // return     - true if result exists 
@@ -573,7 +573,7 @@ bool getResultPos(int aObjID, int aIndex, int* aPosStart, int* aPosEnd) {
 bool getResultRating(int aObjID, int aIndex, double* aRating) {
   *aRating = 0; 
   try {
-    if (aIndex >= (int)(objects.at(aObjID)->obj->results.ratings.size()))
+    if (aIndex < 0 || aIndex >= (int)(objects.at(aObjID)->obj->results.ratings.size()))
       return(false);
     *aRating = objects.at(aObjID)->obj->results.ratings[aIndex]; 
     #ifdef DEBUG_SCRIPAL
@@ -589,7 +589,7 @@ bool getResultRating(int aObjID, int aIndex, double* aRating) {
 
 // ****************************************************************************
 // get result as JSON string
-// aObjID                 - Scripal object ID or 0 for global results
+// aObjID                 - Scripal object ID
 // aResult, aResultLen    - result  
 // return                 - true if result exists
 // ***************************************************************************
@@ -607,7 +607,7 @@ bool getResultJSON(int aObjID, const char** aResult, int* aResultLen) {
 
 // ****************************************************************************
 // get result as CSV separated string
-// aObjID                 - Scripal object ID or 0 for global results
+// aObjID                 - Scripal object ID
 // aResult, aResultLen    - result 
 // return                 - true if result exists
 // ***************************************************************************
@@ -625,7 +625,7 @@ bool getResultCSV(int aObjID, const char** aResult, int* aResultLen) {
 
 // ****************************************************************************
 // get result as string in human readable format
-// aObjID                 - Scripal object ID or 0 for global results
+// aObjID                 - Scripal object ID
 // aResult, aResultLen    - result 
 // return                 - true if result exists
 // ***************************************************************************
@@ -707,7 +707,7 @@ bool configGetPart(const char* aKey, int aKeyLen, int aIndex, const char** aValu
 // add string to config vector, aKey,aKeyLen: key name, aValue,aValueLen: value to add
 // ****************************************************************************
 bool configAddPart(const char* aKey, int aKeyLen, const char* aValue, int aValueLen) {
-  return(config.add(encToUtf8(std::string_view(aKey, aKeyLen), encoding), utf8ToEnc(std::string_view(aValue, aValueLen), encoding)));
+  return(config.add(encToUtf8(std::string_view(aKey, aKeyLen), encoding), encToUtf8(std::string_view(aValue, aValueLen), encoding)));
 } 
 
 // ****************************************************************************

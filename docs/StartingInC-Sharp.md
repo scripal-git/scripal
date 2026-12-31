@@ -4,27 +4,27 @@
 
 [prerequisites](/docs/InstallPrerequisites.md)<br>
 
-### clean build (else skip to ready to use packages) 
+### build from source (or skip to the ready-to-use packages) 
 
 [build Scripal under Linux](/docs/BuildLinux.md) <br>
 [build Scripal under Windows](/docs/BuildWindows.md) <br>
 
-### ready to use packages  
+### ready-to-use packages  
 
 [install packages](/docs/InstallPackage.md) <br>
 
 ### C# module
 
-To use Scripal with C# you need the C/C++ scripal.dll and the C# wrapper for it.<br>
+To use Scripal with C#, you need the C/C++ library scripal.dll and the C# wrapper for it.<br>
 The Scripal repository contains the solution **\scripal\wrapper\cs\ScripalWrapper.sln** with the C# wrapper and an example project.<br>
-The **ScripalWrapper.csproj** project must be referenced in your own C# project and **scripal.dll** must be located in the execution directory.
+Reference the project **ScripalWrapper.csproj** in your own C# project, and put **scripal.dll** in the execution directory.
  
-## run C# test program scripal
+## run a C# test program
 
 C# example 
 
 <pre>
-using ScripalWrapper;  // Assuming the scripal library is available as a .NET assembly with the same namespace
+using ScripalWrapper;  // the namespace of the C# wrapper (ScripalWrapper.csproj)
 
 Scripal.baseInit(Environment.CurrentDirectory);
 Scripal.libInit("", Scripal.ENC_UTF8);

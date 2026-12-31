@@ -4,32 +4,35 @@
 
 [prerequisites](/docs/InstallPrerequisites.md) <br>
 
-### ready to use packages  
+### ready-to-use packages  
 
 [install packages](/docs/InstallPackage.md) <br>
 
 ### C module
 
-See how to use Scripal in C [main.cpp](/wrapper/c/main.cpp). <br>
-Every single thread must call **initLibraryC(config, encoding)** to specify the entire path to the config file used (leave empty for default) and the encodig of the OS environment. **ENC_DEFAULT** will denote the standard.<br> 
+See how to use Scripal in C in [main.cpp](/wrapper/c/main.cpp). <br>
+Every thread must call **libInitC(config, configLen, encoding)** with the full path of the config file (empty for the default) and the encoding of the OS environment. **SCRIPAL_ENC_DEFAULT** selects the default.<br> 
+The header interface.hpp declares the functions with extern "C", so compile your program as C++ (g++, or MSVC with /TP); the library itself is called through plain C functions.<br>
 For compile options see below.<br>
-All functions returning results in char** parameters will allocate and reallocate the necessary memory. Use NULL on first call.<br>
+All functions that return results in char** parameters allocate and reallocate the necessary memory. Pass a pointer to NULL on the first call.<br>
 
 Example:<br> 
 **bool getResultStr(int aObjID, int aIndex, const char\*\* aResult, int\* aResultLen);** <br>
 takes **aResult** as a parameter and sets a pointer to the allocated memory in the reference.
-The length of the result ist returned in resultLen.<br>
-Let **char\*\* aResult** point to NULL on the first call. If the memory ist to be freed, use **deletePtr(aResult)**.<br>
-All memory ist handled by internal buffers in the Scripal library, just calling **free(aResult)** would cause memory leaks!
-Always use **deletePtr()** instead of **free()** for those memory chunks returned in char** pointers!<br>
-C programs must call **libInitC()** not **libInit()** in order to use the same pointer for memory reallocation.
+The length of the result is returned in aResultLen.<br>
+Let **char\*\* aResult** point to NULL on the first call. To free the memory, use **deletePtr(aResult)**.<br>
+All memory is handled by internal buffers in the Scripal library; calling **free(aResult)** instead would cause memory leaks!
+Always use **deletePtr()** instead of **free()** for memory returned in char** pointers!<br>
+C programs must call **libInitC()**, not **libInit()**, so that the same pointer is reused for memory reallocation.
 
-## run C test program scripal
+## run a C test program
 
-C example main.c
+C example main.cpp
 
 <pre>
-#include "../../inc/interface.hpp"
+#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+#include "scripal/interface.hpp"
 
 int main(int argc, char **argv) {
   libInitC("", 0, SCRIPAL_ENC_UTF8);
@@ -65,18 +68,18 @@ int main(int argc, char **argv) {
 }  
 </pre>
 
-Compile and link against Scripal library using gcc or Microsoft MSVC, other compilers have not been tested.
+Compile and link against the Scripal library using g++ or Microsoft MSVC; other compilers have not been tested.
 
-Built example using gcc: 
+Build the example using g++ (the packages install the headers in /usr/include/scripal and the library in /usr/lib/scripal, /usr/lib64/scripal on Fedora/RedHat): 
 
 <pre>
-gcc main.c -Wall -o scripalTest -I. -lscripal
+g++ main.cpp -Wall -o scripalTest -L/usr/lib/scripal -Wl,-rpath,/usr/lib/scripal -lscripal
 </pre>
 
-calling scripalTest should result in something like:
+Running scripalTest should print something like:
 
 <pre>
-Version: 0.2.3
+Version: 1.0.9
 
 source match result: true, no. of results: 4
 'apple', [15, 19]
@@ -85,14 +88,14 @@ source match result: true, no. of results: 4
 'award', [30, 34]
 </pre>
 
-Also look at the Visual Studio Code (Linux) or Visual Studio (Windows) projects in ./wrapper/c.
+Also see the Visual Studio Code (Linux) and Visual Studio (Windows) projects in ./wrapper/c.
 
 **under Windows**:<br>
-To tell Scripal about your Poco Build: open Developer Powershell in Visual Studio and execute
+To tell Scripal about your Poco build, open the Developer PowerShell in Visual Studio and execute
 <pre>
 [Environment]::SetEnvironmentVariable("POCO_BASE", "XXX_PATH_XXX", "User")
 </pre>
-where XXX_PATH_XXX ist the full path to your Poco folder
+where XXX_PATH_XXX is the full path to your Poco folder.
 
 For more information see [matching with Scripal](/docs/IntroMatching.md) and [C library](/docs/LibraryC.md).
 <br>

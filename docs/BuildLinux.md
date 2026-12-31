@@ -2,54 +2,54 @@
 
 ## toolchain essentials 
 
-most Linux distros have preinstalled toolchains if not ->
+Most Linux distros have a preinstalled toolchain. If not,
 
-install **build-essential** package (Ubuntu, Debian) or separately **gcc, g++, make** packages
+install the **build-essential** package (Ubuntu, Debian) or the **gcc, g++, make** packages separately.
 
 ## Git
 
-install Git CLI: [https://github.com/cli/cli#installation](https://github.com/cli/cli#installation)
+install Git: [https://git-scm.com/downloads/linux](https://git-scm.com/downloads/linux)
 
-or use package 'git' of your Linux distro
+or use the package 'git' of your Linux distro
 
 ## CMake
 
 install CMake: [https://cmake.org/download/](https://cmake.org/download/) 
 
-or use package 'cmake' of your Linux distro
+or use the package 'cmake' of your Linux distro
 
 ## build script 
 
-to install Poco libraries and Scripal you may call the bash script **buildLinux.sh**<br>
-download script from: [https://github.com/scripal-git/scripal/blob/main/ship/buildLinux.sh](https://github.com/scripal-git/scripal/blob/main/ship/buildLinux.sh) <br>
+To install the Poco libraries and Scripal, you can run the bash script **buildLinux.sh**<br>
+download the script from: [https://github.com/scripal-git/scripal/blob/main/ship/buildLinux.sh](https://github.com/scripal-git/scripal/blob/main/ship/buildLinux.sh) <br>
 
-copy **buildLinux.sh** into the directory where Scripal and Poco libraries should be installed (recommendation: '/opt') and execute<br>
+copy **buildLinux.sh** into the directory where Scripal and the Poco libraries should be installed (recommended: '/opt') and run it there<br>
 
-## or -> follow the next steps 
+## or follow the next steps 
 
 ## Poco C++ libraries (minimum version 1.11.0 required)
 
-static and dynamic versions are needed<br>
-The Poco team strongly recommends to build the libraries as needed and avoid prebuilding packages
+Static and dynamic versions are needed.<br>
+The Poco team strongly recommends building the libraries yourself instead of using prebuilt packages.
 
-in console/terminal:
+In a console/terminal (Scripal is tested with Poco 1.14.1, also used by buildLinux.sh and the Windows build):
 <pre>
-git clone -b main https://github.com/pocoproject/poco.git
+git clone -b poco-1.14.1-release https://github.com/pocoproject/poco.git
 </pre>
 
 **Notice for special use cases (skip for default builds and continue with building Poco):**<br>
-To link statically against Scripal libraries and for easier distribution on many AMD_X64 systems, you may build position independent code.
-In file poco/CMakeLists.txt add settings to build position independent code (-fPIC or -fpic)<br>
-line to insert at begin of file is: **set(CMAKE_POSITION_INDEPENDENT_CODE ON)** 
+To link Poco statically into the Scripal libraries, for easier distribution on many AMD64 systems, build Poco as position independent code.
+In the file poco/CMakeLists.txt, add the setting for position independent code (-fPIC or -fpic)<br>
+The line to insert near the beginning of the file is **set(CMAKE_POSITION_INDEPENDENT_CODE ON)**, for example: 
 <pre>
 set(PROJECT_VERSION${CPACK_PACKAGE_VERSION_MAJOR}.${CPACK_PACKAGE_VERSION_MINOR}.${CPACK_PACKAGE_VERSION_PATCH})
 set(RELEASE_NAME "Unstable-trunk")
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 </pre>
-Scripal targets scripal, a_scripal and so_scripal are built with position independent code.<br>
-Scripal targets scripal_d, a_scripal_d and so_scripal_d are used for standard automated builds.
+The Scripal targets scripal, a_scripal and so_scripal link Poco statically and need this position independent Poco build.<br>
+The Scripal targets scripal_d, a_scripal_d and so_scripal_d link the installed dynamic Poco libraries and are used for standard builds.
 
-**now build Poco libraries:**
+**Now build the Poco libraries:**
 <pre>
 cd poco
 rm -rf build
@@ -73,12 +73,12 @@ sudo ldconfig
 git clone -b main https://github.com/scripal-git/scripal.git
 </pre>
 
-switch into scripal build directory cmake-build 
+Switch to the Scripal build directory cmake-build: 
 <pre>
 cd scripal/cmake-build
 </pre>
 
-then call 
+then run 
 
 <pre>
 cmake .
@@ -87,14 +87,14 @@ sudo cmake --install .
 sudo ldconfig
 </pre>
 
-to build with position independent code (needs special position independent Poco build)
+To build the targets that link Poco statically (needs the position independent Poco build above):
 <pre>
 cmake --build . --target scripal a_scripal so_scripal 
 </pre>
 
 Both variants write the same files (scripal, libscripal.so, libscripal.a). A plain 'cmake --build .' builds only scripal, a_scripal and so_scripal; the *_d targets must be named. When switching between the variants, run 'cmake --build . --target clean' first, otherwise files last built by the other variant are not relinked.
 
-to switch between release and debug configs, instead of standard configure  with 'cmake .' use
+To switch between release and debug configurations, use instead of the standard configuration with 'cmake .'
 
 <pre>
 cmake -S . -B ./ -D CMAKE_BUILD_TYPE=Debug
@@ -106,7 +106,7 @@ or
 cmake -S . -B ./ -D CMAKE_BUILD_TYPE=Release
 </pre>
 
-clean entire project build<br>
+To clean the entire project build:<br>
 <pre>
 cd scripal/cmake-build
 cmake --build . --target clean
@@ -114,9 +114,9 @@ cmake --build . --target clean
 
 Files are stored in: <br>
 headers : **/usr/include/scripal**<br>
-binary  : **./scripal**<br>
-shared library : **/usr/lib/scripal** or  **/usr/lib64/scripal**<br>
-static library : **/usr/local/lib/** or  **/usr/local/lib64**<br>
+binary  : **./scripal** (the scripal folder; it is not installed)<br>
+shared library : **/usr/lib/scripal**<br>
+static library : **/usr/local/lib**<br>
 
 ## VS Code
 

@@ -4,12 +4,12 @@
 
 [prerequisites](/docs/InstallPrerequisites.md) <br>
 
-## clean build -> else skip to ready to use packages
+## build from source (or skip to the ready-to-use packages)
 
 [build Scripal under Linux ](/docs/BuildLinux.md) <br>
 [build Scripal under Windows ](/docs/BuildWindows.md) <br>
 
-## ready to use packages  
+## ready-to-use packages  
 
 [install packages](/docs/InstallPackage.md) <br>
 
@@ -23,9 +23,9 @@ scripal [options] [source] [text]
 
 where options are:
 <pre>
--?                           : show usage and end
--a path (--sourcefile=path)  : path to file holding source, specify encoding with utf8//path 
--b path (--textfile=path)    : path to file holding text, specify encoding with utf8//path
+-?                           : show version, usage and end
+-a path (--sourcefile=path)  : path to file holding source, may hold encoding e.g. utf8//path 
+-b path (--textfile=path)    : path to file holding text, may hold encoding e.g. utf8//path
 -c path (--config=path)      : use alternative config file, create if missing
                                'reset' to create/reset default config file
 -d path (--outfile=path)     : path to output file
@@ -56,101 +56,101 @@ where options are:
 
 ## escape arguments
 
-depending on your operating system, remember to properly escape arguments
+depending on your operating system, remember to escape arguments properly
 
-escape ' in linux (bash)
+escape ' in Linux (bash) inside single quotes, or put the source in double quotes
 <pre>
 ./scripal 'match find( '\''file'\''); end; loop;' -p '../test/' 
-./scripal 'match find( '\!''\'' 'file'); end; loop;' -p '../test/' 
+./scripal "match find( 'file'); end; loop;" -p '../test/' 
 </pre>
 
 ## examples
 
-find the term 'bee' in given string
+find the term 'bee' in a given string
 <pre>
 scripal "match find( all ('bee'))"   "i can see a honey bee"
 </pre>
 
-find the term 'bee' in given string, show compilation result, compiled code and run parser in debug  mode
+find the term 'bee' in a given string, show the compilation result and the compiled code, and run the parser in debug mode
 <pre>
 scripal --debugcomp --debugrun --showcode "match find( all ('bee'))"   "i can see a honey bee"
 </pre>
 
-file match where Scripal source is in source.txt and text to match in text.txt
+file match, the Scripal source is in source.txt and the text to match in text.txt
 <pre>
 scripal -a source.txt -b text.txt
 </pre>
 
-file match where Scripal source is in source.txt and text to match in text.txt, output in resultOut.txt
+file match, the Scripal source is in source.txt and the text to match in text.txt, output to resultOut.txt
 <pre>
 scripal -a source.txt -b text.txt -d resultOut.txt
 </pre>
 
-nearest match, compare term "test" with text in nearestTxt.txt, distance >= 0.9
+nearest match, compare the term "test" with the text in nearestTxt.txt, similarity >= 0.9
 <pre>
 scripal "test" -b nearestTxt.txt -f 0.9 
 </pre>
 
-nearest match, compare text in nearestSrc with text in nearestTxt.txt, distance >= 0.9
+nearest match, compare the text in nearestSrc.txt with the text in nearestTxt.txt, similarity >= 0.9
 <pre>
 scripal -a nearestSrc.txt -b nearestTxt.txt -f 0.9
 </pre>
 
-block match for the word "test" and "test1" where distance >= 0.9
+block match of the words "test" and "test1", similarity >= 0.9
 <pre>
 scripal "test" "test1" -g 0.9
 </pre>
 
-block match for text held in blockSrc.txt with blockTxt.txt, where distance >= 0.9
+block match of the text in blockSrc.txt with blockTxt.txt, similarity >= 0.9
 <pre>
 scripal -a blockSrc.txt -b blockTxt.txt -g 0.9
 </pre>
 
-file search for the word "case" in all files in directory test (directory in UNIX notation)
+file search for the word "case" in all files in the directory test and its subdirectories (directory in UNIX notation)
 <pre>
 scripal "match find('case'); end; loop;" -p "./test/" -o
 </pre>
 
-file search for the word "case" in all files in directory test (directory in UNIX notation) . file ending = ."txt"
+file search for the word "case" in all files with the extension "txt" in the directory test and its subdirectories
 <pre>
 scripal "match find('case'); end; loop;" -p "./test/" -q "txt" -o
 </pre>
 
-search for files holding term "case" using nearest match
+search for files containing the term "case" using the nearest match
 <pre>
 scripal "case" -p "./test/" -q "txt" -o -f 0.9
 </pre>
 
-file search for the file most similar to term "test" using block match
+file search for the files most similar to the term "test" using the block match
 <pre>
-../scripal "test" -p "./test/" -q "txt" -o -g 0.9
+scripal "test" -p "./test/" -q "txt" -o -g 0.9
 </pre>
 
-replace the word "dog" (all occurences) in text with "cat"
+replace the word "dog" (all occurrences) in a text with "cat"
 <pre>
 scripal "match find('dog'); end; loop;" "look for dog, my dog should be replaced with another animal, it's a dog's life" -r "cat"
 </pre>
 
-replace the word "dog" (all occurences) in file dog.txt with "cat"
+replace the word "dog" (all occurrences) in the file dog.txt with "cat", the result is written to dog.txt_
 <pre>
-../scripal "match find('dog'); end; loop;" -b dog.txt -r "cat"
+scripal "match find('dog'); end; loop;" -b dog.txt -r "cat"
 </pre>
 
-split  string at spaces
+split a string at spaces
 <pre>
 scripal "match find( blank ); ifMatch end; loop" "    test1 test2    test3   " -s
 </pre>
 
-split file testSplit.txt at spaces and store in testSplitRes.txt 
+split the file testSplit.txt at spaces and store the parts in testSplitRes.txt 
 <pre>
 scripal "match find( blank ); ifMatch end; loop" -b testSplit.txt -s --outfile=testSplitRes.txt
 </pre>
 
-convert file to utf16l, latin1, win1250 , set encoding before file name with /
+convert a file to utf16l, latin1 or win1250, put the encoding before the file name with //
 <pre>
-scripal -k -a utf8//text.txt -b utf16l/text_utf16l.txt
-scripal -k -a utf8//text.txt -b latin1/text_latin1.txt
-scripal -k -a utf8//text.txt -b win1250/text_winb1250.txt
+scripal -k -a utf8//text.txt -b utf16l//text_utf16l.txt
+scripal -k -a utf8//text.txt -b latin1//text_latin1.txt
+scripal -k -a utf8//text.txt -b win1250//text_win1250.txt
 </pre>
 
 ## encodings
@@ -169,7 +169,7 @@ cp950<br>
 latin1<br>
 latin2<br>
 latin9<br>
-win847<br>
+win874<br>
 win1250<br>
 win1251<br>
 win1252<br>
