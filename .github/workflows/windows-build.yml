@@ -86,7 +86,7 @@ jobs:
           $fixes = (& out\scripal.exe --unittest=fixes) -join "`n"
           Write-Output $fixes
           if ($fixes -notmatch 'all fix checks passed') { throw "fix checks failed" }
-          $r =(& out\scripal.exe "matchEnd find( 'ATX-' int[103,206] ); loop" "ATX-103 ATX-207") -join "`n"
+          $r = (& out\scripal.exe "matchEnd find( 'ATX-' int[103,206] ); loop" "ATX-103 ATX-207") -join "`n"
           Write-Output $r
           if ($r -notmatch '"ATX-103"' -or $r -match 'ATX-207') { throw "ATX check failed" }
           Write-Output "tests passed"
