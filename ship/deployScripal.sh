@@ -11,20 +11,22 @@
 ##            GitHub Actions (.github/workflows/windows-build.yml)
 ##
 ## the script then
+##   - updates the download links (wrapper/js/install.js, docs/InstallPackage.md) and bumps the
+##     npm package versions (scripal, scripal-mcp), before the build so the release files contain them
 ##   - builds the Linux binaries and packages (ship.sh) and runs the tests
 ##   - creates the release files in ship/<version>/:
 ##       deb/rpm packages, scripal-so-linux-x64.tar.xz, scripal-dll-win32-x64.tar.xz,
 ##       scripalWin.zip, scripalC.zip, scripalC++.zip, scripalCS.zip, scripalJava.zip,
 ##       scripalPython.zip, scripalJS.zip (only files tracked by git)
-##   - updates the download links (wrapper/js/install.js, docs/InstallPackage.md),
-##     bumps the npm package versions (scripal, scripal-mcp), commits and tags Scripal-<version>
+##   - commits the version changes and tags Scripal-<version>
 ##   - pushes main and the tag, creates the GitHub release with all files
 ##   - checks the npm package against the release, publishes scripal and scripal-mcp to npm
 ##     and scripal-mcp to the MCP Registry
 ## Every step that changes something outside this machine asks first.
 ## The script can be run again after an error: finished steps are detected and skipped.
 ##
-## --dry-run: build, test and package only, nothing is committed, pushed or published
+## --dry-run: build, test and package only, nothing is committed, pushed or published; the version
+##            changes are made for the build and undone at the end
 ##
 ## needs: cmake, fpm, rpmbuild (see ship.sh), zip, xz, node/npm, gh (GitHub CLI, logged in),
 ##        mcp-publisher
@@ -40,6 +42,12 @@ dryRun=false
 info()    { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 die()     { printf '\033[31merror: %s\033[0m\n' "$*" >&2; exit 1; }
 confirm() { local a; read -r -p "$1 [y/N] " a; [ "$a" = "y" ] || [ "$a" = "Y" ] || die "stopped"; }
+keep=""         # dry run: copies of the files the version bump changes, put back when the script ends
+restoreBump() {
+  [ -n "$keep" ] || return 0
+  for f in "${bumpFiles[@]}"; do cp -p "$keep/$f" "$rootDir/$f"; done
+  rm -rf "$keep"; keep=""
+}
 
 # ---------------------------------------------------------------- checks
 [ "$(id -u)" -ne 0 ] || die "do not run with sudo"
@@ -61,7 +69,11 @@ info "releasing Scripal $version ($tag)$($dryRun && echo ', dry run')"
 
 [ "$(git branch --show-current)" = "main" ] || die "not on branch main"
 git fetch -q origin
-if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+# files the release changes (version bump): uncommitted changes there are left over from a run that
+# stopped before the release commit, the script continues with them
+bumpFiles=(wrapper/js/install.js wrapper/js/package.json wrapper/mcp/package.json wrapper/mcp/package-lock.json
+           wrapper/mcp/server.json docs/InstallPackage.md)
+if [ -n "$(git status --porcelain --untracked-files=no -- . "${bumpFiles[@]/#/:!}")" ]; then
   $dryRun && echo "warning: uncommitted changes (allowed in a dry run)" || die "uncommitted changes, commit or stash them first"
 fi
 if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
@@ -112,6 +124,40 @@ for f in scripal.exe scripal.dll scripal.lib; do
 done
 strings "$outDir/scripal.dll" | grep -x "$version" >/dev/null || die "scripal.dll does not contain version $version, is it the right build?"
 
+# ---------------------------------------------------------------- versions, links
+# before the build: the packages and zip files contain wrapper/, they must get the new links and versions
+jsPkg="$rootDir/wrapper/js/package.json"
+mcpPkg="$rootDir/wrapper/mcp/package.json"
+if grep -q "releases/download/$tag'" wrapper/js/install.js; then
+  info "download links already point to $tag, skipping version bump"
+else
+  if $dryRun; then     # a dry run changes nothing: put the files back when the script ends
+    keep=$(mktemp -d)
+    for f in "${bumpFiles[@]}"; do mkdir -p "$keep/$(dirname "$f")"; cp -p "$f" "$keep/$f"; done
+    trap restoreBump EXIT
+  fi
+  info "updating download links and npm package versions"
+  oldTag=$(grep -Po "(?<=releases/download/)Scripal-[0-9.]+(?=')" wrapper/js/install.js)
+  sed -i "s|releases/download/$oldTag'|releases/download/$tag'|" wrapper/js/install.js
+  oldVersion="${oldTag#Scripal-}"
+  sed -i "s|${oldVersion//./\\.}|$version|g" docs/InstallPackage.md
+  (cd wrapper/js && npm version patch --no-git-tag-version >/dev/null)
+  jsVersion=$(node -p "require('$jsPkg').version")
+  (cd wrapper/mcp && npm version patch --no-git-tag-version >/dev/null)
+  node -e '
+    const fs = require("fs");
+    const [mcpPkg, serverJson, jsVersion] = process.argv.slice(1);
+    const p = JSON.parse(fs.readFileSync(mcpPkg));
+    p.dependencies.scripal = "^" + jsVersion;
+    fs.writeFileSync(mcpPkg, JSON.stringify(p, null, 2) + "\n");
+    const s = JSON.parse(fs.readFileSync(serverJson));
+    s.version = p.version;
+    for (const pk of s.packages || []) pk.version = p.version;
+    fs.writeFileSync(serverJson, JSON.stringify(s, null, 2) + "\n");
+  ' "$mcpPkg" "$rootDir/wrapper/mcp/server.json" "$jsVersion"
+  git diff --stat -- "${bumpFiles[@]}"
+fi
+
 # ---------------------------------------------------------------- Linux build, packages, tests
 info "building Linux binaries and packages"
 "$shipDir/ship.sh"
@@ -136,7 +182,7 @@ rm -f scripal-dll-win32-x64.tar.xz scripalWin.zip scripalC.zip scripalC++.zip sc
 tar -cJf scripal-dll-win32-x64.tar.xz --owner=0 --group=0 scripal.dll
 
 stage="$(mktemp -d)"
-trap 'rm -rf "$stage"' EXIT
+trap 'rm -rf "$stage"; restoreBump' EXIT
 cp scripal.exe scripal.dll scripal.lib "$stage"
 (cd "$rootDir" && git ls-files -z -- inc test | xargs -0 cp --parents -t "$stage")
 (cd "$stage" && zip -qr -X "$outDir/scripalWin.zip" .)
@@ -160,34 +206,11 @@ if $dryRun; then
   exit 0
 fi
 
-# ---------------------------------------------------------------- versions, links, commit, tag
-jsPkg="$rootDir/wrapper/js/package.json"
-mcpPkg="$rootDir/wrapper/mcp/package.json"
-if grep -q "releases/download/$tag'" wrapper/js/install.js; then
-  info "download links already point to $tag, skipping version bump"
-else
-  info "updating download links and npm package versions"
-  oldTag=$(grep -Po "(?<=releases/download/)Scripal-[0-9.]+(?=')" wrapper/js/install.js)
-  sed -i "s|releases/download/$oldTag'|releases/download/$tag'|" wrapper/js/install.js
-  oldVersion="${oldTag#Scripal-}"
-  sed -i "s|${oldVersion//./\\.}|$version|g" docs/InstallPackage.md
-  (cd wrapper/js && npm version patch --no-git-tag-version >/dev/null)
-  jsVersion=$(node -p "require('$jsPkg').version")
-  (cd wrapper/mcp && npm version patch --no-git-tag-version >/dev/null)
-  node -e '
-    const fs = require("fs");
-    const [mcpPkg, serverJson, jsVersion] = process.argv.slice(1);
-    const p = JSON.parse(fs.readFileSync(mcpPkg));
-    p.dependencies.scripal = "^" + jsVersion;
-    fs.writeFileSync(mcpPkg, JSON.stringify(p, null, 2) + "\n");
-    const s = JSON.parse(fs.readFileSync(serverJson));
-    s.version = p.version;
-    for (const pk of s.packages || []) pk.version = p.version;
-    fs.writeFileSync(serverJson, JSON.stringify(s, null, 2) + "\n");
-  ' "$mcpPkg" "$rootDir/wrapper/mcp/server.json" "$jsVersion"
-  git diff --stat
+# ---------------------------------------------------------------- commit, tag
+if ! git diff --quiet -- "${bumpFiles[@]}"; then
+  git diff --stat -- "${bumpFiles[@]}"
   confirm "commit these changes as 'Release $version'?"
-  git add wrapper/js/install.js wrapper/js/package.json wrapper/mcp/package.json wrapper/mcp/package-lock.json wrapper/mcp/server.json docs/InstallPackage.md
+  git add -- "${bumpFiles[@]}"
   git commit -q -m "Release $version"
 fi
 jsVersion=$(node -p "require('$jsPkg').version")

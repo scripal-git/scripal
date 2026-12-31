@@ -53,8 +53,9 @@ mkdir -p "$root/usr/bin" "$lib" "$root/usr/include/scripal"
 cp "$cmakeDir/libscripal.a" "$cmakeDir/libscripal.so" "$lib"
 cp "$rootDir/scripal" "$root/usr/bin"
 cp "$rootDir"/inc/* "$root/usr/include/scripal"
-# only files tracked by git, no test output, node_modules, obj or __pycache__
-(cd "$rootDir" && git ls-files -z -- wrapper test | xargs -0 cp --parents -t "$lib")
+# only files tracked by git, no test output, node_modules, obj or __pycache__; not the MCP lock file:
+# it can point to the new scripal npm version only after the release (deployScripal.sh updates it then)
+(cd "$rootDir" && git ls-files -z -- wrapper test ':!wrapper/mcp/package-lock.json' | xargs -0 cp --parents -t "$lib")
 chmod -R go-w "$root"
 chmod -R ugo+rw "$lib/wrapper"
 
