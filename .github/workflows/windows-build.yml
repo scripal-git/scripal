@@ -1,6 +1,6 @@
 # Builds the Windows release files scripal.exe, scripal.dll and scripal.lib with Visual Studio 2022
 # (win/scripal.sln, Release|x64) against static Poco libraries, and runs the tests:
-# scripal.exe, the JavaScript wrapper (.github/scripts/js-check.js), the MCP smoke tests and the
+# scripal.exe (examples, main tests, fix regression tests), the JavaScript wrapper (.github/scripts/js-check.js), the MCP smoke tests and the
 # C# wrapper (.github/scripts/cs-check) on scripal.dll.
 # Result: artifact "scripal-windows-x64" with the three files.
 #
@@ -82,7 +82,11 @@ jobs:
           if ($examples -notmatch 'all results match') { Write-Output $examples; throw "examples failed" }
           $main = (& out\scripal.exe -m) -join "`n"
           if ($main -notmatch 'all results match') { Write-Output $main; throw "main tests failed" }
-          $r = (& out\scripal.exe "matchEnd find( 'ATX-' int[103,206] ); loop" "ATX-103 ATX-207") -join "`n"
+          # regression tests of fixed errors (encodings, BOM, replaceFile/splitFile, attributes, file search)
+          $fixes = (& out\scripal.exe --unittest=fixes) -join "`n"
+          Write-Output $fixes
+          if ($fixes -notmatch 'all fix checks passed') { throw "fix checks failed" }
+          $r =(& out\scripal.exe "matchEnd find( 'ATX-' int[103,206] ); loop" "ATX-103 ATX-207") -join "`n"
           Write-Output $r
           if ($r -notmatch '"ATX-103"' -or $r -match 'ATX-207') { throw "ATX check failed" }
           Write-Output "tests passed"
