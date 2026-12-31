@@ -1034,6 +1034,19 @@ void unitTestFixes() {
     delete obj;
   }
 
+  // '@' as the start of a number range has no lower limit, in counts it is 0
+  for (auto &test : std::vector<std::pair<std::string, std::string>>{
+         {"matchEnd find( [@,10] ); loop", "-5|3|-1000|0.5"}, {"matchEnd find( int[@,-1] ); loop", "-5|-1000"},
+         {"matchEnd find( int[@,@] ); loop", "-5|3|12|-1000"}, {"match repeat[@,3]( letter )", ""}}) {
+    clearError();
+    obj = new TFScripal(test.first);
+    obj->match(test.second.empty() ? "abcdef" : "-5 3 12 -1000 0.5");
+    std::string got = joinResults(obj);
+    checkFix("range start @: " + test.first, (errorMsg == ERR_NONE) && (got == (test.second.empty() ? "abc" : test.second)), errorMsg + " " + got);
+    delete obj;
+  }
+  clearError();
+
   // case insensitive text whose upper case form has another byte length: U+00DF 'ß' -> U+1E9E
   for (auto &test : std::vector<std::pair<std::string, std::string>>{
          {"\xc3\x9f" "x", "[0,1]"}, {"Gr\xc3\xb6\xc3\x9f" "e 500", "[0,6]"}}) {

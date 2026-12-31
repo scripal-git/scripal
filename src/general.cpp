@@ -407,7 +407,8 @@ std::string printOpr(TFOperator& aOpr) {
 // ****************************************************************************
 std::string printNumber(TFNum aNumber, bool aAttrs[_SP_ATTR_END]) {
   std::string result;
-  if (aNumber == INFINTE_VALUE) {
+  if ((aNumber == INFINTE_VALUE) || (aNumber == -INFINTE_VALUE)) {
+    // '@' is the open end of a range, also the open start of a number range
     result = ctrlInfinite;
   } else if (std::isnan(aNumber)) {
     result = "NaN";

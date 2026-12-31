@@ -502,8 +502,8 @@ function numberPattern({ min, max, kind = "any", embedded = false }) {
   const attrs = [];
   if (embedded) attrs.push("embedded");
   if (kind !== "any") attrs.push(kind);
-  // Scripal has no -@ for an open lower end (and 1.0.5 ignored the lower bound of [x,@]),
-  // so open ends are replaced by large finite bounds.
+  // Open ends are replaced by large finite bounds: @ as the start of a number range is negative
+  // infinity only since library 1.0.10 (0 before), and 1.0.5 ignored the lower bound of [x,@].
   const BIG = { any: "1e300", int: "9007199254740991", hex: "1fffffffffffff", oct: "377777777777777777", bin: "1".repeat(53) }[kind];
   const lower = lo !== undefined ? lo : (kind === "any" || kind === "int" ? "-" + BIG : "0");
   const range = `[${lower},${hi !== undefined ? hi : BIG}]`;

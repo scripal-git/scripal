@@ -36,6 +36,7 @@ A pattern is a small program run left to right over the text. Statements end wit
 - 380                      a number (as a whole word)
 - [1,200]                  any number in range (ints and decimals)
 - [1900,@]                 @ = infinity: every number from 1900 on
+- int[@,-1]                @ as the start: no lower limit, here every negative integer
 - int[-200,200]            integers only
 - embedded[0,255]          digits anywhere, also inside words: A17, ID45ctx, #45, hgf-300-GHT (no decimal point)
 - hex[1,ff00] oct[..] bin[..]   number bases; combine: embedded hex[1,ff00] (finds 1F in 0x1F, not e in value;

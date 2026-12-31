@@ -898,9 +898,12 @@ void TFCompile::setRange(const std::string &aRange) {
       values[1] = values[0]; 
     }
 
-   // first value shouldn't be infinite
-   if (values[0] == INFINTE_VALUE)
-     values[0] = 0;
+   // '@' as the start: in a number range [@,x] there is no lower limit (negative infinity),
+   // in counts (repeat, findAt, move ...), character ranges and single values it is 0
+   if (values[0] == INFINTE_VALUE) {
+     bool charRange = (div != nPos) && (range.substr(div + 1, ctrlText.size()) == ctrlText);
+     values[0] = (!openNum && (div != nPos) && !charRange) ? -INFINTE_VALUE : 0;
+   }
 
    // reversed range like [10,1] would never match
    if ((values[1] != INFINTE_VALUE) && (values[0] > values[1])) {

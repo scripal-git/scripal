@@ -79,6 +79,7 @@ const std::string VERSION  = "1.0.10";
 // files without BOM that are not valid UTF-8 read as Windows-1252; wrappers default to ENC_DEFAULT for files
 // explicit encoding of initLibrary/libInit wins over the config file; config folder created without a shell
 // C interface: configGet*/configSet* declared, index checks; CLI: '--' ends the options
+// '@' as the start of a number range is negative infinity ([@,10], int[@,-1]), in counts still 0
 // V_1.0.9
 // splitFile with the same in- and output file returns false (it emptied the file)
 // an attribute without operand ('find( int )') or a number attribute on another operand is a compile error
