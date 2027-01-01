@@ -527,7 +527,7 @@ static std::vector<TFExmpl> userExamples = {
 
   "find code AA456 and other occurences in: AA454, AA455, AA456, AA457 , AA456, AA458, AA456, AA454",
 
-  {"AA456", "AA456", "AA456", "AA456"}
+  {"AA456", "AA456", "AA456"}
 },
 
 // ***********************************************************************************\n

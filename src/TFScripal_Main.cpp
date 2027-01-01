@@ -1258,9 +1258,8 @@ isInline void TFScripal::endResult(std::size_t aPos) {
     // result region
     if (nameOn) {
       std::pair<std::string, std::string> curElm = {curName, text.substr(resultBegin, resultEnd - resultBegin + 1)};
-      // name only    
+      // name only (nameAdd: also the result), resetResult() clears the flags
       names.push_back(curElm);
-      nameOn = nameAdd = false;
     } 
     if (!nameOn || nameAdd) {
       // result

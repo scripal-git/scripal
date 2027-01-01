@@ -1043,7 +1043,7 @@ void unitTestFixes() {
          {"tag 'invoice'; matchEnd find( like 'Rechnung' ); loop", "Rechnunq", "Rechnunq", "invoice similarity=0.88"},
          {"matchEnd find( like 'Rechnung' ); tag 'invoice'; loop", "Rechnunq", "Rechnunq", "invoice similarity=0.88"},
          // like with a name
-         {"match find( 'AA' repeat[3]( digit ) ); name #code#; end; matchEnd find( like #code# ); loop", "AA123 then AA124", "*", "similarity=0.80"}}) {
+         {"match find( 'AA' repeat[3]( digit ) ); name #code#; end; matchEnd find( like #code# ); loop", "AA123 then AA124", "AA124", "similarity=0.80"}}) {
     clearError();
     obj = new TFScripal(test[0]);
     obj->match(test[1]);
@@ -1106,6 +1106,20 @@ void unitTestFixes() {
     templates.clear("likeArgs");
     clearError();
   }
+  // name stores no result (it did: 'AA123' came twice), nameAdd stores it and names it
+  for (auto &test : std::vector<std::array<std::string, 3>>{
+         {"match find( 'AA' repeat[3]( digit ) ); name #code#; end; matchEnd find( #code# ); loop", "AA123 then AA123 and AA124", "[11,15]"},
+         {"match find( 'AA' repeat[3]( digit ) ); nameAdd #code#; end; matchEnd find( #code# ); loop", "AA123 then AA124 and AA123", "[0,4][21,25]"},
+         {"match find( 'AA' repeat[3]( digit ) ); name #code#; end; match find( #code# ); end", "AA123 AA123", "[6,10]"}}) {
+    clearError();
+    obj = new TFScripal(test[0]);
+    obj->match(test[1]);
+    std::string got = joinPositions(obj);
+    checkFix("name/nameAdd: " + test[0].substr(test[0].find(");") + 3, 18) + " on '" + test[1] + "'", (errorMsg == ERR_NONE) && (got == test[2]), got);
+    delete obj;
+  }
+  clearError();
+
   // compile errors
   for (auto &test : std::vector<std::pair<std::string, std::string>>{
          {"matchEnd find( like int[1,9] ); loop", ERR_ATTR_LIKE}, {"matchEnd find( like blank ); loop", ERR_ATTR_LIKE},

@@ -852,12 +852,11 @@ find code AA456 and other occurences in: AA454, AA455, AA456, AA457 , AA456, AA4
 
 ----- results -----
 
-match: 'AA456', pos[10, 14]
 match: 'AA456', pos[55, 59]
 match: 'AA456', pos[70, 74]
 match: 'AA456', pos[84, 88]
 
-total results: 4
+total results: 3
 
 -------------------------------------------------------------------------------
 example 35
