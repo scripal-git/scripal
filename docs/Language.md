@@ -335,6 +335,7 @@ attributes further specify the behavior of operands
 
 An attribute needs an operand after it: 'find( int )' is a compile error ("attribute without operand"), write 'find( int[0,@] )'.
 int and embedded apply to numbers, number ranges and isNumber, hex, oct and bin also to digit; on any other operand they are a compile error (since version 1.0.9).
+like applies to text and names only; on any other operand it is a compile error (since version 1.0.12).
 
 - <b>~</b>                               : ignore case<br>(use for text matching only)
   <pre>example: match (~'dog')</pre> 
@@ -404,16 +405,25 @@ int and embedded apply to numbers, number ranges and isNumber, hex, oct and bin 
 (use for text and names only)
   <pre>example: matchEnd find( like 'Rechnung' blank 'Nr.' blank int[1000,99999] ); loop</pre> 
   finds 'Rechnung Nr. 12345', but also OCR errors like 'Rechnunq Nr. 4711'<br>
-  - <b>like 'text'</b>: similarity from config value likeMin (default 0.8) to 1
-  - <b>like[min] 'text'</b>: similarity from min to 1, like[0.7] 'Rechnung'
-  - <b>like[min,max] 'text'</b>: similarity in a range, like number ranges: like[0.8,0.99] 'Rechnung' finds similar words, but not 'Rechnung' itself; @ is 0 as the start and 1 as the end
+  forms:
+  - <b>like 'text'</b>: similarity from the config value likeMin (default 0.8) to 1
+  - <b>like[min] 'text'</b>: similarity from min to 1: like[0.7] 'Rechnung'
+  - <b>like[min,max] 'text'</b>: similarity from min to max, as with number ranges: like[0.8,0.99] 'Rechnung' finds similar words, but not 'Rechnung' itself; @ is 0 as the start and 1 as the end
   - <b>like #name#</b>: words similar to the text held in the name
-  - whole words only: a word starts after white space, a separator of the config value separators or the start of the text and ends before the next one ('Rechnung:' and '(Rechnung)' match, the 'Rechnung' in 'XRechnung' does not)
-  - phrases: a text with several words compares as many words of the text: like 'New York' finds 'new  york' and 'NEW YORK', any separators may stand between the words; separators in the text only divide words, the match ends with the last word ('Nr' of like 'Rechnung Nr.')
-  - the similarity (0: not similar, 1: equal) comes from the algorithm of the config value patternNearest, case insensitive: Levenshtein (1, 3), Levenshtein optimized for words (2, default, gives less if the first 75 % differ), Jaro (100) or Jaro-Winkler (101, 102, more tolerant)
-  - the result tag holds the similarity with two decimals: 'similarity=0.88', after a tag of the pattern: 'invoice similarity=0.88'; with several like operands in a result the lowest one; it is also the rating of the result. Operands that don't belong to the result (test, skip, at, a failed alternative) leave no similarity in the tag
-  - like works with all logical operands and attributes: find, any, !, try, at, skip, test, templates ( < fuzzy = { like[<2>] <1> } > ... < fuzzy {'Rechnung'}{0.7} > )
+
+  similarity (0: not similar, 1: equal):
+  - it comes from the algorithm of the config value patternNearest and is always case insensitive (~ is not needed): Levenshtein (1, 3), Levenshtein optimized for words (2, the default: 0.8 times less if the first 75 % of the term differ), Jaro (100) or Jaro-Winkler (101, 102, more tolerant of swapped letters)
+  - examples with the default: 'Rechnunq' 0.88 (one letter at the end), 'RECHNUNGEN' 0.80, 'Rehcnung' 0.60 (letters swapped near the start)
+  - the result tag holds it with two decimals: 'similarity=0.88', after a tag of the pattern 'invoice similarity=0.88'; with several like operands in one result the lowest one; it is also the rating of the result
+  - operands that don't add to the result leave no similarity in the tag: test, skip, at, last, notlast and alternatives that failed
+
+  words:
+  - whole words only: a word is a run of characters without white space and without the separators of the config value separators. like matches only where a word starts, that is after white space, a separator or at the start of the text: 'Rechnung:' and '(Rechnung)' match, the 'Rechnung' in 'XRechnung' or in 'x' like 'Rechnung' on 'xRechnung' does not; 'Nr.' like 'Rechnung' finds 'Nr.Rechnung', since '.' is a separator. Put blank or another operand for the separator between a like operand and the next word
+  - phrases: a term with several words compares as many words of the text: like 'New York' finds 'new  york' and 'NEW YORK', any separators may stand between the words of the text
+  - separators in the term only divide words and are not part of the match: like 'Rechnung Nr.' ends after 'Nr'; match the '.' with a following operand
   - a length pre-filter skips words that are too short or too long to be similar enough
+
+  combinations: like is an attribute of a text or name operand, in any logical operand (find, findAt, any, all, every, each, repeat, isWord ...) and with the attributes !, try, at, skip, test, unless, last and notlast; ~ changes nothing; int, embedded, hex, oct and bin are a compile error with like, as like on a number, a block operand or a text without a word (like '...'). In templates the similarity may be an argument: < fuzzy = { like[<2>] <1> } > ... < fuzzy {'Rechnung'}{0.7} >
   <pre>example: % = { "likeMin": 0.7 }
 matchEnd find( like 'Rechnung' ); loop</pre> 
   finds 'Rechnung', 'Rechnunq', 'Rechnxng' and 'RECHNUNGEN' with a similarity of at least 0.7
@@ -537,7 +547,7 @@ PATTERN_JAROWINKLER_WORD = 102 : Jaro-Winkler distance, find similar word<br>
 
 - likeMin                                : number, minimum similarity (0..1) of the attribute like without brackets (default: 0.8); like[min] and like[min,max] win (since version 1.0.12)<br>
   <pre>example: % = { "likeMin": 0.7 }</pre>
-  C++: config.set("likeMin", 0.7), other languages: configFromJSON with { "likeMin": 0.7 }
+  C++: config.set("likeMin", 0.7); C: configFromJSON, wrappers (Python, JavaScript, Java, C#): config.fromJSON with { "likeMin": 0.7 }
 
 - patternBlock                           : integer, pattern used for block match (default: PATTERN_JARO)<br>
 PATTERN_JARO = 100 : Jaro distance, compare blocks using the Jaro distance<br>
