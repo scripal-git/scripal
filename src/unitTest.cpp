@@ -1110,7 +1110,9 @@ void unitTestFixes() {
   for (auto &test : std::vector<std::array<std::string, 3>>{
          {"match find( 'AA' repeat[3]( digit ) ); name #code#; end; matchEnd find( #code# ); loop", "AA123 then AA123 and AA124", "[11,15]"},
          {"match find( 'AA' repeat[3]( digit ) ); nameAdd #code#; end; matchEnd find( #code# ); loop", "AA123 then AA124 and AA123", "[0,4][21,25]"},
-         {"match find( 'AA' repeat[3]( digit ) ); name #code#; end; match find( #code# ); end", "AA123 AA123", "[6,10]"}}) {
+         {"match find( 'AA' repeat[3]( digit ) ); name #code#; end; match find( #code# ); end", "AA123 AA123", "[6,10]"},
+         // a name set again in a loop holds the latest value (was the first: AA124 was not found)
+         {"match find( 'AA' repeat[3]( digit ) ); name #code#; end; matchEnd find( #code# ); loop", "AA123 AA123 AA124 AA124 AA125", "[6,10][18,22]"}}) {
     clearError();
     obj = new TFScripal(test[0]);
     obj->match(test[1]);

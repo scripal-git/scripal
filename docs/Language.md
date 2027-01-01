@@ -68,7 +68,7 @@ where |element| means the element is optional, and element1|element2 means one o
 - <b>name</b> #name#                     : the result is not stored but used as the name given after the operator. The text held by the name can be used in further matches.
   <pre>example: match find( 'AA' repeat[3]( digit ) ); name #code#; end; match find( #code# );</pre> 
   stores the result 'AA' plus 3 digits under the name 'code' (much like a variable), and the second match finds the next occurrence of that text<br>
-  the name is set when the result is finished, here by end
+  the name is set when the result is finished, here by end; setting a name again (e.g. in a loop) replaces its value (since version 1.0.12)
 
 - <b>nameAdd</b> #name#                  : the result is stored and also used as the name given after the operator
 

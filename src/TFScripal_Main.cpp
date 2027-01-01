@@ -1257,9 +1257,14 @@ isInline void TFScripal::endResult(std::size_t aPos) {
   if ((resultBegin != nPos) && (resultEnd != nPos)) {
     // result region
     if (nameOn) {
-      std::pair<std::string, std::string> curElm = {curName, text.substr(resultBegin, resultEnd - resultBegin + 1)};
       // name only (nameAdd: also the result), resetResult() clears the flags
-      names.push_back(curElm);
+      // a name set again holds the latest value
+      std::string value = text.substr(resultBegin, resultEnd - resultBegin + 1);
+      auto item = std::find_if(names.begin(), names.end(), [&](const std::pair<std::string, std::string> &aItem) { return(aItem.first == curName); });
+      if (item != names.end())
+        item->second = value;
+      else
+        names.push_back({curName, value});
     } 
     if (!nameOn || nameAdd) {
       // result
@@ -1389,7 +1394,7 @@ isInline void TFScripal::setTag() {
 }
 
 // ****************************************************************************
-// find result for given name
+// find result for given name (the latest value, a name set again is overwritten)
 // aName - name to find
 // return - name or nullString if not found
 // ****************************************************************************
