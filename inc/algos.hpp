@@ -19,6 +19,8 @@ bool compareBlock(const std::string &aSource, TFAccess &aText, TFResults &aResul
 std::string generateString(std::size_t len, const std::string &aChars);
 TFNum jaroDistance(const std::string &aStr1, const std::string &aStr2);
 TFNum jaroWinklerDistance(const std::string &aStr1, const std::string &aStr2);
+TFNum likeSimilarity(const std::string &aTerm, const std::string &aText);
+TFNum likeBound(TFNum aRatio);
 
 }; // end of namespace
 

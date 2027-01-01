@@ -252,6 +252,9 @@ std::string printPosition(std::size_t aPos);
 std::string printPosition(int aPos);
 std::string printAttr(TFOperand &aOpd, std::size_t aAttr);
 std::string printAllAttrs(TFOperand &aOpd);
+std::string printSimilarity(TFNum aSimilarity);
+std::string likeTag(const std::string &aTag, TFNum aSimilarity);
+extern const std::string likeTagKey;
 std::string printCode(std::vector<TFOperator> &code);
 std::string printBytesHex(const std::string &aString);
 

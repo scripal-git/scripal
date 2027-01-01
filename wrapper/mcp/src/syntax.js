@@ -47,6 +47,10 @@ A pattern is a small program run left to right over the text. Statements end wit
 - word letter digit char char[65,90] space blank(all whitespace) eol
 - bow eow bos eos bol bot eot   begin/end of word, sentence, line, text (positions only)
 - #name#                   text remembered with the name operator
+- like 'Rechnung'          similar words (fuzzy, case insensitive, whole words): finds Rechnunq, RECHNUNGEN;
+                           like[0.7] 'x' minimum similarity (default 0.8, config likeMin),
+                           like[0.8,0.99] 'x' similar but not identical, like 'New York' as many words as the term,
+                           like #name#; the result tag holds the similarity: similarity=0.88
 
 ## Logical operands
 - all( a b c )        a, then b, then c, in this order (default for plain parentheses)
@@ -61,7 +65,8 @@ A pattern is a small program run left to right over the text. Statements end wit
 
 ## Attributes (prefix an operand)
 ~ ignore case | ! not | try (optional) | at / skip / test (match without producing a result) |
-unless 'x' (only if not preceded by x) | last / notlast (condition for the last repetition)
+unless 'x' (only if not preceded by x) | last / notlast (condition for the last repetition) |
+like 'x' / like[min] 'x' / like[min,max] 'x' (similar words, see Operands)
 
 ## Templates (reusable fragments, like macros)
     < road = { any( ~'street' ~'avenue' ~'road' ) } >
@@ -71,6 +76,7 @@ unless 'x' (only if not preceded by x) | last / notlast (condition for the last 
     % = { "locale": "de" }
 number format of a language: de, es, it, nl (1.234,5), fr, ru, pl, sv (1 234,5), de-CH (1’234.5);
 or set the characters yourself: % = { "decimalPoint": ",", "thousandsSep": "." }
+minimum similarity of like: % = { "likeMin": 0.7 }; algorithm: % = { "patternNearest": 102 } (Jaro-Winkler, more tolerant)
 
 ## Verified examples
 - integers 100..200 ............ matchEnd find( int[100,200] ); loop
@@ -86,6 +92,10 @@ or set the characters yourself: % = { "decimalPoint": ",", "thousandsSep": "." }
 - any of several words .......... matchEnd find( any( ~'city' ~'town' ) ); loop
 - 'bee' unless after 'honey ' ... matchEnd find( unless 'honey ' 'bee' ); loop
 - label results ................. matchEnd find( int[1,9] ); tag 'digit'; loop
+- similar words (OCR errors) .... matchEnd find( like 'Rechnung' ); loop
+- fuzzy word + number ........... matchEnd find( like 'Rechnung' blank 'Nr.' blank int[1000,99999] ); loop
+- similar, not identical ........ matchEnd find( like[0.8,0.99] 'Rechnung' ); loop
+- similar phrase ................ matchEnd find( like 'New York' ); loop
 - split on space/comma/dot ...... match find( any(' ' ',' '.') ); ifMatch end; loop      (use with scripal_split)
 
 ## Results
@@ -97,6 +107,8 @@ Byte positions are inclusive [first byte, last byte] in UTF-8; -1 means "open"/n
 - A bare number/range matches numbers not preceded by a letter; letters may follow (45 in '45kg', 7.5 in '7.5kg').
   Use embedded for numbers inside words or after letters/symbols (A17, ID45ctx, #45).
 - A number right after matched text is taken as is: 'ATX-' int[103,206] finds ATX-103, 'ATX' int[103,206] finds ATX103.
+- like compares whole words at word starts: put blank between a like operand and the next operand.
+  For a list of similar words in a text without a pattern, scripal_find_similar is simpler.
 - Use scripal_check_pattern with a sample text and debug=true to see how a pattern executes step by step.
 `;
 

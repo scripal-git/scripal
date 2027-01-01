@@ -465,7 +465,7 @@ std::string printOpd(TFOperand& aOpd) {
       break;
     case SP_OPD_NAME:
       result += printAllAttrs(aOpd);
-      result = findIdentifier(SP_GRAMMAR_CTRL, SP_CTRL_NAME) +  aOpd.text + findIdentifier(SP_GRAMMAR_CTRL, SP_CTRL_NAME);
+      result += findIdentifier(SP_GRAMMAR_CTRL, SP_CTRL_NAME) +  aOpd.text + findIdentifier(SP_GRAMMAR_CTRL, SP_CTRL_NAME);
       break;
     case SP_OPD_NUMBER:
       result += printAllAttrs(aOpd);
@@ -523,12 +523,43 @@ std::string printAttr(TFOperand &aOpd, std::size_t aAttr) {
       case SP_ATTR_NOT:    
         result += findIdentifier(SP_GRAMMAR_ATTR, aAttr);
         break;
+      case SP_ATTR_LIKE:
+        result += findIdentifier(SP_GRAMMAR_ATTR, aAttr);
+        if (!std::isnan(aOpd.likeValues[0]))
+          result += findIdentifier(SP_GRAMMAR_CTRL, SP_CTRL_RANGE_BEGIN) + printSimilarity(aOpd.likeValues[0]) + findIdentifier(SP_GRAMMAR_CTRL, SP_CTRL_COMMA) +
+                    printSimilarity(aOpd.likeValues[1]) + findIdentifier(SP_GRAMMAR_CTRL, SP_CTRL_RANGE_END);
+        result += " ";
+        break;
       default:  
         result += findIdentifier(SP_GRAMMAR_ATTR, aAttr) + " ";
         break;
     };
   };  
   return(result);
+}
+
+// ****************************************************************************
+// print a similarity (0..1) with two decimals, independent of the locale: 0.87, 1.00
+// ****************************************************************************
+std::string printSimilarity(TFNum aSimilarity) {
+  long value = std::lround((std::max)((TFNum)0, (std::min)((TFNum)1, aSimilarity)) * 100);
+  std::string decimals = std::to_string(value % 100);
+  return(std::to_string(value / 100) + "." + ((decimals.size() < 2) ? "0" : "") + decimals);
+}
+
+// key of the similarity of attribute 'like' in a result tag
+const std::string likeTagKey = "similarity=";
+
+// ****************************************************************************
+// result tag with the similarity of attribute 'like': 'similarity=0.87', after a tag 'invoice similarity=0.87'
+// aTag        - tag set by the pattern
+// aSimilarity - lowest similarity of the like operands in the result, NaN if none
+// return      - tag
+// ****************************************************************************
+std::string likeTag(const std::string &aTag, TFNum aSimilarity) {
+  if (std::isnan(aSimilarity))
+    return(aTag);
+  return(aTag + ((aTag == "") ? "" : " ") + likeTagKey + printSimilarity(aSimilarity));
 }
 
 // ****************************************************************************

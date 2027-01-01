@@ -100,6 +100,18 @@ bool TFConfig::get(const std::string &aKey, int &aValue) {
   return(false);
 }
 
+bool TFConfig::set(const std::string &aKey, double aValue) {
+  if (lowerText(aKey) == "likemin") {
+    if ((aValue >= 0) && (aValue <= 1)) { likeMin = aValue; return(true); }
+    else { return(false); }};
+  return(false);
+}
+
+bool TFConfig::get(const std::string &aKey, double &aValue) {
+  if (lowerText(aKey) == "likemin") { aValue = likeMin; return(true); };
+  return(false);
+}
+
 bool TFConfig::set(const std::string &aKey, const std::string &aValue) {
   if (lowerText(aKey) == "logchannel") { logChannel = aValue; return(true); };
   if (lowerText(aKey) == "pdfreader")  { pdfReader = aValue; return(true); };
@@ -217,6 +229,9 @@ std::string TFConfig::toJSON(std::vector<std::string> aVec) {
 
   if ((std::find(aVec.begin(), aVec.end(), "positionType") != aVec.end()) || all)
     cJSON->set("positionType",  positionType);
+
+  if ((std::find(aVec.begin(), aVec.end(), "likeMin") != aVec.end()) || all)
+    cJSON->set("likeMin",  likeMin);
 
   if ((std::find(aVec.begin(), aVec.end(), "logChannel") != aVec.end()) || all)
     cJSON->set("logChannel",  logChannel);
@@ -406,6 +421,15 @@ bool TFConfig::fromJSON(const std::string &aJSON) {
       value = cJSON->get(keyName);
       if (!value.isEmpty())
         if (!set(keyName, value.convert<int>()))
+          throw std::exception(); 
+    };
+
+    std::array keysNum{ "likeMin"};
+    for(int i = 0; i < keysNum.size(); ++i) {
+      keyName = keysNum[i];
+      value = cJSON->get(keyName);
+      if (!value.isEmpty())
+        if (!set(keyName, value.convert<double>()))
           throw std::exception(); 
     };
 

@@ -141,7 +141,7 @@ Any of the three delimiters '', "", `` can be used.
 To match text with double quotes, delimit it with single quotes.<br>
 example: ' it is no "surprise" '<br>
 
-special attributes: ~
+special attributes: ~, like (similar words instead of the exact text)
 
 ##  name operand 
 
@@ -149,7 +149,7 @@ special attributes: ~
 
 <pre>example: match (#ph#)</pre>
 matches the text held in the name 'ph'<br><br>
-special attributes: ~
+special attributes: ~, like (words similar to the text held in the name)
 
 ## number or number range 
 
@@ -399,6 +399,24 @@ int and embedded apply to numbers, number ranges and isNumber, hex, oct and bin 
 - <b>unless</b>                          : a condition for the text before the current match
   <pre>example: match ( unless 'honey ' 'bee' )</pre> 
   matches the word 'bee' if it is not preceded by 'honey '
+
+- <b>like</b>                            : fuzzy match, words similar to the text (since version 1.0.12)<br>
+(use for text and names only)
+  <pre>example: matchEnd find( like 'Rechnung' blank 'Nr.' blank int[1000,99999] ); loop</pre> 
+  finds 'Rechnung Nr. 12345', but also OCR errors like 'Rechnunq Nr. 4711'<br>
+  - <b>like 'text'</b>: similarity from config value likeMin (default 0.8) to 1
+  - <b>like[min] 'text'</b>: similarity from min to 1, like[0.7] 'Rechnung'
+  - <b>like[min,max] 'text'</b>: similarity in a range, like number ranges: like[0.8,0.99] 'Rechnung' finds similar words, but not 'Rechnung' itself; @ is 0 as the start and 1 as the end
+  - <b>like #name#</b>: words similar to the text held in the name
+  - whole words only: a word starts after white space, a separator of the config value separators or the start of the text and ends before the next one ('Rechnung:' and '(Rechnung)' match, the 'Rechnung' in 'XRechnung' does not)
+  - phrases: a text with several words compares as many words of the text: like 'New York' finds 'new  york' and 'NEW YORK', any separators may stand between the words; separators in the text only divide words, the match ends with the last word ('Nr' of like 'Rechnung Nr.')
+  - the similarity (0: not similar, 1: equal) comes from the algorithm of the config value patternNearest, case insensitive: Levenshtein (1, 3), Levenshtein optimized for words (2, default, gives less if the first 75 % differ), Jaro (100) or Jaro-Winkler (101, 102, more tolerant)
+  - the result tag holds the similarity with two decimals: 'similarity=0.88', after a tag of the pattern: 'invoice similarity=0.88'; with several like operands in a result the lowest one; it is also the rating of the result. Operands that don't belong to the result (test, skip, at, a failed alternative) leave no similarity in the tag
+  - like works with all logical operands and attributes: find, any, !, try, at, skip, test, templates ( < fuzzy = { like[<2>] <1> } > ... < fuzzy {'Rechnung'}{0.7} > )
+  - a length pre-filter skips words that are too short or too long to be similar enough
+  <pre>example: % = { "likeMin": 0.7 }
+matchEnd find( like 'Rechnung' ); loop</pre> 
+  finds 'Rechnung', 'Rechnunq', 'Rechnxng' and 'RECHNUNGEN' with a similarity of at least 0.7
  
 ## controls 
 
@@ -457,6 +475,11 @@ which are replaced by the caller's arguments in: <br>
 <1> and <2> in the template person are replaced by **'mike'** and **'myers'**
 so the template **person** matches the first name and surname 
 
+arguments may be any part of the source, also attribute values:
+<pre>< fuzzy = { like[<2>] <1> } >
+matchEnd find( < fuzzy {'Rechnung'}{0.7} > ); loop</pre>
+finds words similar to 'Rechnung' with a similarity of at least 0.7 (template calls with arguments work anywhere in the source since version 1.0.12)
+
 ## configuration
 
 The configuration can be set with special methods. The configuration is bound to a thread: all Scripal objects in a thread share the same configuration.
@@ -504,13 +527,17 @@ config values:
 
 - maxFileSize                            : integer, maximum size in MB of a file to load for file matching, prevents out-of-memory errors (default: 1000) 
 
-- patternNearest                         : integer, pattern used for nearest match (default: PATTERN_LEVENPLUS_WORD)<br>
+- patternNearest                         : integer, pattern used for nearest match and the attribute like (default: PATTERN_LEVENPLUS_WORD)<br>
 PATTERN_LEVEN_WORD = 1 : Levenshtein distance, find similar word<br>
 PATTERN_LEVENPLUS_WORD = 2: Levenshtein distance, optimized for word match<br>
 PATTERN_LEVEN = 3 : Levenshtein distance, find similar phrase<br>
 PATTERN_JARO = 100 : Jaro distance, find similar phrase<br>
 PATTERN_JAROWINKLER = 101 : Jaro-Winkler distance, find similar phrase<br>
 PATTERN_JAROWINKLER_WORD = 102 : Jaro-Winkler distance, find similar word<br>
+
+- likeMin                                : number, minimum similarity (0..1) of the attribute like without brackets (default: 0.8); like[min] and like[min,max] win (since version 1.0.12)<br>
+  <pre>example: % = { "likeMin": 0.7 }</pre>
+  C++: config.set("likeMin", 0.7), other languages: configFromJSON with { "likeMin": 0.7 }
 
 - patternBlock                           : integer, pattern used for block match (default: PATTERN_JARO)<br>
 PATTERN_JARO = 100 : Jaro distance, compare blocks using the Jaro distance<br>

@@ -478,6 +478,13 @@ void TFCompile::closeOperand() {
     throw(std::runtime_error(ERR_FATAL));
   }
 
+  // like compares words: a text with at least one word (config separators) or a name
+  if (curOpd->attrs[SP_ATTR_LIKE] && !(curOpd->opdtype == SP_OPD_NAME) &&
+      !((curOpd->opdtype == SP_OPD_TEXT) && (splitWords(curOpd->text).size() > 0))) {
+    setError(ERR_ATTR_LIKE, posStart, source);
+    throw(std::runtime_error(ERR_FATAL));
+  }
+
   if (curOpd->opdtype == SP_OPD_LOGICAL) {
     if (curOpd->codeID == SP_LOGIC_REPEAT) {
       // if no range given for repeat operand -> set default [0, INFINITE]
@@ -678,7 +685,62 @@ void TFCompile::setAttribute(const TFIndentifier&  aAttribute) {
   posEnd = posStart + aAttribute.identifier.size() - 1;
   if (debug) log(std::string("set attribute '" + aAttribute.identifier + "'"));
 
+  // like[min] or like[min,max]: similarity range directly after the attribute
+  if (aAttribute.codeID == SP_ATTR_LIKE)
+    setLikeRange(*curOpd);
+
   return;
+}
+
+// ****************************************************************************
+// read the similarity range of attribute 'like' if a range follows: like[0.7], like[0.8,0.99],
+// '@' is 0 as the start and 1 as the end; without a range config.likeMin to 1 is used at run time
+// aOpd - operand with attribute like, posEnd is moved to the end of the range
+// ****************************************************************************
+void TFCompile::setLikeRange(TFOperand &aOpd) {
+  std::size_t pos = posEnd + 1;
+  while ((pos < source.size()) && (source[pos] == ' '))
+    ++pos;
+  if (source.substr(pos, ctrlRangeBegin.size()) != ctrlRangeBegin)
+    return;
+
+  std::size_t rangeEnd = findRange(pos);
+  if (rangeEnd == nPos) {
+    setError(ERR_NO_RANGE_END, pos, source);
+    throw(std::runtime_error(ERR_FATAL));
+  }
+  std::string range = source.substr(pos + ctrlRangeBegin.size(), rangeEnd - pos - ctrlRangeBegin.size());
+  range.erase(std::remove(range.begin(), range.end(), ' '), range.end());
+  std::size_t div = range.find(findIdentifier(SP_GRAMMAR_CTRL, SP_CTRL_COMMA));
+  bool noAttrs[_SP_ATTR_END] = {0};
+  std::array<TFNum,2> values = {NO_VALUE, NO_VALUE};
+
+  auto readValue = [&](const std::string &aPart, TFNum aInfinite, TFNum &aValue) {
+    if (aPart == ctrlInfinite) {
+      aValue = aInfinite;
+    } else if ((aPart == "") || !textToNum(aPart, aValue, noAttrs, '.', ' ') || std::isnan(aValue)) {
+      setError(ERR_BROKEN_RANGE, pos, source);
+      throw(std::runtime_error(ERR_FATAL));
+    }
+  };
+  readValue(range.substr(0, div), 0, values[0]);
+  if (div != nPos)
+    readValue(range.substr(div + 1), 1, values[1]);
+  else
+    values[1] = 1;
+
+  if ((values[0] < 0) || (values[0] > 1) || (values[1] < 0) || (values[1] > 1)) {
+    setError(ERR_LIKE_RANGE, pos, source);
+    throw(std::runtime_error(ERR_FATAL));
+  }
+  if (values[0] > values[1]) {
+    setError(ERR_RANGE_ORDER, pos, source);
+    throw(std::runtime_error(ERR_FATAL));
+  }
+
+  aOpd.likeValues = values;
+  posEnd = rangeEnd;
+  if (debug) log("set like range [" + printNumber(values[0], noAttrs) + "," + printNumber(values[1], noAttrs) + "]");
 }
 
 // ****************************************************************************

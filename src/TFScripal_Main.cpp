@@ -117,6 +117,7 @@ void TFScripal::reset() {
   resultEnd = nPos;                                  
   curName = "";
   curTag  = "";
+  likeSim = NO_VALUE;
   resultStored = false;
   prevResultStored = false;
   instPtr = 0;
@@ -1019,7 +1020,8 @@ isInline void TFScripal::multiParse(std::size_t &aLastPosPtr) {
 isInline bool TFScripal::posToText(TFOperand& aOpd, std::size_t aStartPtr, std::size_t aEndPtr) {
   std::string* textPart= &aOpd.text;
 
-  if (aOpd.attrs[SP_ATTR_NOT]) 
+  // like compares words, no exact text to look for
+  if (aOpd.attrs[SP_ATTR_NOT] || aOpd.attrs[SP_ATTR_LIKE]) 
     return(false);
 
   if (aEndPtr == nPos)
@@ -1073,13 +1075,13 @@ isInline void TFScripal::setMatch(uint16_t aResult) {
 // aResult       - result text
 // aTag          - result tag
 // ****************************************************************************
-void TFScripal::storeResult(std::size_t aBegin, std::size_t aEnd, const std::string& aResult, const std::string& aTag) {
+void TFScripal::storeResult(std::size_t aBegin, std::size_t aEnd, const std::string& aResult, const std::string& aTag, TFNum aRating) {
   // prevent storing same result again
   if (results.size() > 0) 
     if (((results.positions.back()[0] == aBegin) && (results.positions.back()[1] == aEnd)))   
       return;
 
-  results.push_back("", aResult, {aBegin, aEnd}, 0, aTag);
+  results.push_back("", aResult, {aBegin, aEnd}, aRating, aTag);
   resultStored = true;
 }
 
@@ -1247,6 +1249,10 @@ isInline void TFScripal::endResult(std::size_t aPos) {
   if (aPos < text.size()) 
     resultEnd = aPos;
 
+  // similarity of 'like' operands in the tag and the rating of the result
+  std::string tag = likeTag(curTag, likeSim);
+  TFNum rating = std::isnan(likeSim) ? 0 : likeSim;
+
   // set result if any match found
   if ((resultBegin != nPos) && (resultEnd != nPos)) {
     // result region
@@ -1260,15 +1266,15 @@ isInline void TFScripal::endResult(std::size_t aPos) {
       // result
       if (debug) log("store result", resultBegin, resultEnd);
       if (config.verboseResult)
-        storeResult(resultBegin, resultEnd, prettyResult(resultBegin, resultEnd - resultBegin + 1), curTag);
+        storeResult(resultBegin, resultEnd, prettyResult(resultBegin, resultEnd - resultBegin + 1), tag, rating);
       else  
-        storeResult(resultBegin, resultEnd, text.substr(resultBegin, resultEnd - resultBegin + 1), curTag);
+        storeResult(resultBegin, resultEnd, text.substr(resultBegin, resultEnd - resultBegin + 1), tag, rating);
     }
   } else {
     // virtual result positions
     if (!nameOn || nameAdd) 
       if ((resultBegin != nPos) || (resultEnd != nPos))
-        storeResult(resultBegin, resultEnd, "", curTag);
+        storeResult(resultBegin, resultEnd, "", tag, rating);
   }
   resetResult();
 }
@@ -1282,6 +1288,7 @@ isInline void TFScripal::resetResult() {
   nameOn = false;
   nameAdd = false;
   curName = curTag = "";
+  likeSim = NO_VALUE;
 }
 
 // ****************************************************************************
@@ -1327,6 +1334,7 @@ void TFScripal::saveState(TFState &aState, TFOperand &aOpd) {
   aState.resultBegin = resultBegin;
   aState.resultEnd = resultEnd;
   aState.resultSize = results.size();
+  aState.similarity = likeSim;
 }
 
 // ****************************************************************************
@@ -1341,6 +1349,7 @@ void TFScripal::restoreState(TFState &aState, TFOperand &aOpd) {
   resultEnd = aState.resultEnd;
   if (aState.resultSize < results.size()) 
     results.resize(aState.resultSize);
+  likeSim = aState.similarity;
 }
 
 // ****************************************************************************
@@ -1366,8 +1375,12 @@ void TFScripal::setNameAdd() {
 // ****************************************************************************
 isInline void TFScripal::setTag() {
   if (prevResultStored && (results.size() > 0) && (resultBegin == nPos) && (resultEnd == nPos)) {
-    // 'matchEnd ...; tag x' -> label the result just stored
+    // 'matchEnd ...; tag x' -> label the result just stored, keep the similarity of 'like'
+    std::size_t simPos = results.tags.back().rfind(likeTagKey);
+    std::string simTag = (simPos == std::string::npos) ? "" : results.tags.back().substr(simPos);
     results.tags.back() = code[instPtr].operand.text;
+    if (simTag != "")
+      results.tags.back() += ((results.tags.back() == "") ? "" : " ") + simTag;
     if (debug) log("tag last result " + results.tags.back());
     return;
   }

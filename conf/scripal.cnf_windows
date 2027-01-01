@@ -16,6 +16,7 @@
   "patternNearest": 2,
   "patternBlock": 100,
   "positionType": 1,
+  "likeMin": 0.8,
   "logChannel": "default",
   "pdfReader": "pdftotext",
   "docxReader": "pandoc",

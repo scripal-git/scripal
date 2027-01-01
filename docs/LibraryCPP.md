@@ -405,6 +405,9 @@ int patternNearest = PATTERN_LEVENPLUS_WORD;   // default pattern for nearest se
 int patternBlock = PATTERN_JARO;               // default pattern for block match
 int positionType = POS_UTF8;                   // result position type
 
+double likeMin = 0.8;           // minimum similarity of the attribute like without brackets (0..1)
+                                // set with getConfig()->set("likeMin", 0.7) or likeMin in JSON
+
 std::string logChannel = "default";     // log channel to use: default (off), stdout, buffer or a file
 std::string pdfReader = "pdftotext";    // full path to the PDF parser, default: pdftotext
 std::string frmReader = "pandoc";       // full path to the multi-format parser, default: pandoc

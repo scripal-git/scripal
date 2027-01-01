@@ -71,7 +71,15 @@
 namespace Scripal {
   
 // library version
-const std::string VERSION  = "1.0.11";
+const std::string VERSION  = "1.0.12";
+// V_1.0.12
+// new attribute 'like' for fuzzy (similar) words and phrases in patterns: like 'Rechnung', like[0.7] 'x', like[0.8,0.99] 'x'
+//   (similar but not identical), like 'New York' (as many words as the term), like #name#; whole words (config separators)
+// the similarity comes from config.patternNearest (Levenshtein, Jaro, Jaro-Winkler, case insensitive), the result tag
+//   holds it ('similarity=0.87', the lowest one if several like operands matched); the rating of the result too
+// new config key likeMin (default 0.8): threshold of like without brackets, config.set, inline % = { "likeMin": 0.7 }
+// config.set/get for numbers (double); a name operand prints its attributes in the code listing
+// templates: arguments of a call not at the start of the source were lost ('find( <name {'x'}> )': template not found)
 // V_1.0.11
 // config.setLocale works: built-in table of languages, system locales, error for unknown locales, no change of the
 //   program's locale (it changed nothing); JSON config key 'locale'; non-ASCII separators (U+00A0, U+2019) convert
@@ -215,6 +223,7 @@ enum TFBlockID        { _SP_BLOCK_BEGIN = _SP_LOGIC_END + 1, SP_BLOCK_SPACE, SP_
 // attributes
 enum TFAttributeID    {  SP_ATTR_NOCASE, SP_ATTR_NOT,  SP_ATTR_INT, SP_ATTR_EMBEDDED, SP_ATTR_HEX, SP_ATTR_OCT, SP_ATTR_BIN, SP_ATTR_LANNUM, \
                          SP_ATTR_AT, SP_ATTR_SKIP, SP_ATTR_TEST, SP_ATTR_TRY, SP_ATTR_LAST, SP_ATTR_NOTLAST, SP_ATTR_UNLESS, \
+                         SP_ATTR_LIKE, \
                         _SP_ATTR_END };  // leave end marker at end!
 
 // match conditons
@@ -398,6 +407,7 @@ const std::vector<TFIndentifier> identifiers = { \
   {SP_GRAMMAR_ATTR,  SP_ATTR_HEX, "hex"}, {SP_GRAMMAR_ATTR,  SP_ATTR_OCT, "oct"}, {SP_GRAMMAR_ATTR,  SP_ATTR_BIN, "bin"}, \
   {SP_GRAMMAR_ATTR,  SP_ATTR_AT, "at"}, {SP_GRAMMAR_ATTR,  SP_ATTR_SKIP, "skip"}, {SP_GRAMMAR_ATTR,  SP_ATTR_TEST, "test"},  \
   {SP_GRAMMAR_ATTR,  SP_ATTR_TRY, "try"}, {SP_GRAMMAR_ATTR,  SP_ATTR_LAST, "last"}, {SP_GRAMMAR_ATTR,  SP_ATTR_NOTLAST, "notlast"}, {SP_GRAMMAR_ATTR,  SP_ATTR_UNLESS, "unless"}, \
+  {SP_GRAMMAR_ATTR,  SP_ATTR_LIKE, "like"}, \
   \
   {SP_GRAMMAR_COND, SP_COND_IFMATCH, "ifmatch"}, {SP_GRAMMAR_COND, SP_COND_IFNOMATCH, "ifnomatch"}, {SP_GRAMMAR_COND, SP_COND_ANYMATCH, "anymatch"}, \
   {SP_GRAMMAR_COND, SP_COND_IFMATCHED, "ifmatched"}, {SP_GRAMMAR_COND, SP_COND_IFNOMATCHED, "ifnomatched"}, {SP_GRAMMAR_COND, SP_COND_ELSE, "else"}, \
@@ -421,6 +431,7 @@ class TFState {
   std::size_t resultBegin = nPos;                         // pointer to start of result region
   std::size_t resultEnd = nPos;                           // pointer to end of result region
   std::size_t resultSize = 0;                             // no. of results so far
+  TFNum similarity = NO_VALUE;                            // lowest similarity of 'like' operands in result region
 }; 
 
 // **********************************************
@@ -440,6 +451,7 @@ public:
   bool attrs[_SP_ATTR_END];                  // attributes as bit mask according to enum type
   bool saveState;                            // if true, operand has attributes requiring state storage
   std::array<TFNum,2> attrValues;            // attribute number or number range
+  std::array<TFNum,2> likeValues;            // similarity range of attribute 'like' (NaN: config.likeMin to 1)
 
   // match information 
   std::size_t matchBegin;                    // start of match (begin of first code point or nPos for virtual)
@@ -460,7 +472,8 @@ public:
   TFOperand() {codeID = SP_OPD_NULL; opdtype = SP_OPD_NULL; 
                  std::fill(std::begin(values), std::end(values), NO_VALUE); 
                  text = ""; operands.clear(); saveState = false; memset(attrs, 0, _SP_ATTR_END);
-                 std::fill(std::begin(attrValues), std::end(attrValues), NO_VALUE); reset();
+                 std::fill(std::begin(attrValues), std::end(attrValues), NO_VALUE);
+                 std::fill(std::begin(likeValues), std::end(likeValues), NO_VALUE); reset();
   };
                  
   // reset match information 
@@ -695,6 +708,8 @@ LIB_EXPORT extern std::string ERR_NUMBER_RANGE         ;
 LIB_EXPORT extern std::string ERR_RANGE_ORDER          ;
 LIB_EXPORT extern std::string ERR_ATTR_NO_OPERAND      ;
 LIB_EXPORT extern std::string ERR_ATTR_NUMBER          ;
+LIB_EXPORT extern std::string ERR_ATTR_LIKE            ;
+LIB_EXPORT extern std::string ERR_LIKE_RANGE           ;
 LIB_EXPORT extern std::string ERR_OPD_TYPE             ;
 LIB_EXPORT extern std::string ERR_INVALID_CODE         ;
 LIB_EXPORT extern std::string ERR_UNKNOWN_IDENTIFIER   ;

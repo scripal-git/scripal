@@ -556,6 +556,12 @@ isInline void TFScripal::matchText(TFOperand& aOpd) {
     return;
   }
 
+  // similar words instead of the exact text
+  if (aOpd.attrs[SP_ATTR_LIKE]) {
+    matchLike(aOpd, *textPart);
+    return;
+  }
+
   // quick reject: compare the first character before building strings (ASCII only,
   // anything else takes the full comparison below)
   if (!textPart->empty() && (posPtr < text.size()) && (static_cast<unsigned char>((*textPart)[0]) < 128)) {
@@ -597,6 +603,94 @@ isInline void TFScripal::matchText(TFOperand& aOpd) {
   }
  
   return;
+}
+
+// ****************************************************************************
+// attribute 'like': as many whole words as the term has (separated by white space and config.separators),
+// similar to the term by the algorithm of config.patternNearest, similarity in like[min,max]
+// (without brackets config.likeMin to 1); the lowest similarity of a result goes to its tag
+// aOpd  - operand to match
+// aTerm - text of the operand or of the name
+// ****************************************************************************
+isInline void TFScripal::matchLike(TFOperand& aOpd, const std::string &aTerm) {
+  constexpr TFNum tolerance = 1e-9;
+  TFNum minSim = aOpd.likeValues[0], maxSim = aOpd.likeValues[1];
+  if (std::isnan(minSim)) {
+    minSim = config.likeMin;
+    maxSim = 1;
+  }
+  char32_t codePoint = 0;
+  auto noMatch = [&]() { addNegMatch(posPtr, aOpd); };
+
+  // quick reject: a word starts here (no separator at the position, a separator or nothing before)
+  getCP(text, posPtr, codePoint);
+  if (isSeparator(codePoint))
+    return(noMatch());
+  std::size_t prevPos = getPrevCP(text, posPtr);
+  if ((prevPos != nPos) && !isSeparator(getCP(text, prevPos)))
+    return(noMatch());
+
+  // term as words, joined by one space
+  std::vector<std::string> termWords = splitWords(aTerm);
+  if (termWords.empty())
+    return(noMatch());
+  std::string term;
+  std::size_t termLen = 0;
+  for (std::size_t i = 0; i < termWords.size(); ++i) {
+    if (i > 0) {
+      term += " ";
+      ++termLen;
+    }
+    term += termWords[i];
+    termLen += getCPLen(termWords[i]);
+  }
+
+  // as many words of the text, joined by one space
+  std::string words;
+  std::size_t wordsLen = 0, pos = posPtr, endPos = nPos;
+  for (std::size_t i = 0; i < termWords.size(); ++i) {
+    if (i > 0) {
+      // separators between the words
+      while (pos < text.size()) {
+        int len = getCP(text, pos, codePoint);
+        if (!isSeparator(codePoint))
+          break;
+        pos += (len > 0) ? len : 1;
+      }
+      if (pos >= text.size())
+        return(noMatch());
+      words += " ";
+      ++wordsLen;
+    }
+    std::size_t wordBegin = pos;
+    while (pos < text.size()) {
+      int len = getCP(text, pos, codePoint);
+      if (isSeparator(codePoint))
+        break;
+      pos += (len > 0) ? len : 1;
+      ++wordsLen;
+      // length pre-filter: the text is already too long to be similar enough
+      if ((wordsLen > termLen) && (likeBound((TFNum)termLen / (TFNum)wordsLen) < minSim - tolerance))
+        return(noMatch());
+    }
+    words += text.substr(wordBegin, pos - wordBegin);
+    endPos = pos - 1;
+  }
+
+  // length pre-filter: the text is too short to be similar enough
+  if ((wordsLen < termLen) && (likeBound((TFNum)wordsLen / (TFNum)termLen) < minSim - tolerance))
+    return(noMatch());
+
+  TFNum similarity = likeSimilarity(term, words);
+  if ((similarity < minSim - tolerance) || (similarity > maxSim + tolerance))
+    return(noMatch());
+
+  // positive match
+  if (debug) log("like '" + term + "' ~ '" + words + "', similarity " + printSimilarity(similarity));
+  addPosMatch(posPtr, endPos, aOpd);
+  setLogicPos(endPos + 1, aOpd);
+  if (!aOpd.attrs[SP_ATTR_NOT] && (notCount == 0))
+    likeSim = std::isnan(likeSim) ? similarity : (std::min)(likeSim, similarity);
 }
 
 // ****************************************************************************

@@ -1338,4 +1338,26 @@ match: 'element2: {
 total results: 1
 
 -------------------------------------------------------------------------------
+example 52
+
+task: find invoice numbers 1000..99999 in an OCR text, where the word 'Rechnung' may be misspelled
+how:  attribute like finds words similar to 'Rechnung' (similarity &gt;= 0.8, in the result tag),
+      followed by 'Nr.' and an integer in the range
+
+----- source -----
+
+matchEnd find( like 'Rechnung' blank 'Nr.' blank int[1000,99999] ); loop
+
+----- text -----
+
+Rechnunq Nr. 4711 vom 3.1., Mahnung Nr. 5, Rechnung Nr. 12345, Rechnung Nr. 77
+
+----- results -----
+
+match: 'Rechnunq Nr. 4711', pos[0, 16]  tag: 'similarity=0.88'
+match: 'Rechnung Nr. 12345', pos[43, 60]  tag: 'similarity=1.00'
+
+total results: 2
+
+-------------------------------------------------------------------------------
 </pre>

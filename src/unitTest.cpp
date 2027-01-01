@@ -995,6 +995,131 @@ void unitTestFixes() {
     clearError();
   }
 
+  // ---- version 1.0.12: attribute like ----
+  auto joinTags = [](TFScripal *aObj) {
+    std::string result;
+    for (std::size_t i = 0; i < aObj->results.size(); ++i)
+      result += ((i > 0) ? "|" : "") + aObj->results.tags[i];
+    return(result);
+  };
+  const std::string invoices = "Rechnunq Nr. 4711, Rechnung Nr. 12345, Rehcnung Nr 999, Mahnung Nr. 5, RECHNUNGEN";
+  for (auto &test : std::vector<std::array<std::string, 4>>{
+         // default likeMin 0.8, case insensitive, the similarity in the tag
+         {"matchEnd find( like 'Rechnung' ); loop", invoices, "Rechnunq|Rechnung|RECHNUNGEN",
+          "similarity=0.88|similarity=1.00|similarity=0.80"},
+         {"matchEnd find( like[0.6] 'Rechnung' ); loop", invoices, "Rechnunq|Rechnung|Rehcnung|RECHNUNGEN", ""},
+         // range: similar but not identical
+         {"matchEnd find( like[0.8,0.99] 'Rechnung' ); loop", invoices, "Rechnunq|RECHNUNGEN", ""},
+         {"matchEnd find( like[@,0.99] 'Rechnung' blank 'Nr.' ); loop", invoices, "Rechnunq Nr.|Mahnung Nr.", ""},
+         // with numbers: OCR invoice numbers
+         {"matchEnd find( like 'Rechnung' blank 'Nr.' blank int[1000,99999] ); loop", invoices, "Rechnunq Nr. 4711|Rechnung Nr. 12345",
+          "similarity=0.88|similarity=1.00"},
+         // phrases: as many words as the term, any separators between them
+         {"matchEnd find( like 'New York' ); loop", "new  york, Newark; NEW YORK. New", "new  york|NEW YORK", ""},
+         // separators in the term only divide words, they are not part of the match
+         {"matchEnd find( like[0.7] 'Rechnung Nr.' ); loop", invoices, "Rechnunq Nr|Rechnung Nr", "similarity=0.73|similarity=1.00"},
+         // whole words only: not inside 'abab', words end at separators
+         {"matchEnd find( like[0.5] 'ab' ); loop", "abab ab", "abab|ab", "similarity=0.50|similarity=1.00"},
+         {"matchEnd find( like 'Rechnung' ); loop", "XRechnung", "", ""},
+         {"matchEnd find( like 'Rechnung' ); loop", "Rechnung: (Rechnunq) Rechnung-Nr", "Rechnung|Rechnunq", ""},
+         // the algorithm of patternNearest: Jaro-Winkler
+         {"% = { \"patternNearest\": 102 }\nmatchEnd find( like[0.9] 'Rechnung' ); loop", "Rehcnung Rechnunq Mahnung", "Rehcnung|Rechnunq",
+          "similarity=0.97|similarity=0.95"},
+         // inline likeMin
+         {"% = { \"likeMin\": 0.6 }\nmatchEnd find( like 'Rechnung' ); loop", invoices, "Rechnunq|Rechnung|Rehcnung|RECHNUNGEN", ""},
+         // combined with any, !, try, skip, test, at, ~
+         {"matchEnd find( any( like 'Invoice' like 'Rechnung' ) ); loop", "Invoicr 1, Rechnunq 2", "Invoicr|Rechnunq", ""},
+         {"matchEnd find( like 'Rechnung' blank !( like 'Nr' ) word ); loop", "Rechnunq Nr, Rechnung vom", "Rechnung vom", ""},
+         {"matchEnd find( try like 'Rechnung' blank int[1,99999] ); loop", "Rechnunq 4711 and 55", "Rechnunq 4711| 55",
+          "similarity=0.88|"},
+         {"matchEnd find( skip like 'Rechnung' blank int[1,99999] ); loop", "Rechnunq 4711", " 4711", ""},
+         {"matchEnd find( test like 'Rechnung' word ); loop", "Rechnunq 4711", "Rechnunq", ""},
+         {"matchEnd find( word blank at like 'Rechnung' ); loop", "die Rechnunq", "die ", ""},
+         {"matchEnd find( ~ like 'rechnung' ); loop", "RECHNUNQ", "RECHNUNQ", "similarity=0.88"},
+         // a failed alternative leaves no similarity behind
+         {"matchEnd find( any( all( like 'Rechnung' ' X' ) 'Rechnunq Y' ) ); loop", "Rechnunq Y", "Rechnunq Y", ""},
+         // several like operands: the lowest similarity, a tag before or after the match
+         {"matchEnd find( like 'Rechnung' blank like[0.5] 'Nummer' ); loop", "Rechnunq Nummmmer", "Rechnunq Nummmmer", "similarity=0.75"},
+         {"tag 'invoice'; matchEnd find( like 'Rechnung' ); loop", "Rechnunq", "Rechnunq", "invoice similarity=0.88"},
+         {"matchEnd find( like 'Rechnung' ); tag 'invoice'; loop", "Rechnunq", "Rechnunq", "invoice similarity=0.88"},
+         // like with a name
+         {"match find( 'AA' repeat[3]( digit ) ); name #code#; end; matchEnd find( like #code# ); loop", "AA123 then AA124", "*", "similarity=0.80"}}) {
+    clearError();
+    obj = new TFScripal(test[0]);
+    obj->match(test[1]);
+    std::string got = joinResults(obj), gotTags = joinTags(obj);
+    bool ok = (errorMsg == ERR_NONE);
+    // "*": check the tag of the last result only
+    if (test[2] != "*")
+      ok = ok && (got == test[2]);
+    if (test[3] != "")
+      ok = ok && (((test[2] == "*") && (obj->results.size() > 0)) ? (obj->results.tags.back() == test[3]) : (gotTags == test[3]));
+    checkFix("like: '" + test[1] + "' with " + test[0].substr(test[0].find("find(")), ok, got + " / " + gotTags + " " + errorMsg);
+    delete obj;
+  }
+  {
+    // rating of the result, config.likeMin via set/get and JSON, inline config is temporary
+    clearError();
+    obj = new TFScripal("matchEnd find( like 'Rechnung' ); loop");
+    obj->match("Rechnunq");
+    checkFix("like: rating is the similarity", (obj->results.size() == 1) && (std::fabs(obj->results.ratings[0] - 0.875) < 1e-9),
+             obj->results.size() ? std::to_string(obj->results.ratings[0]) : "");
+    delete obj;
+    double likeMin = 0;
+    bool setOk = config.set("likeMin", 0.6) && config.get("likeMin", likeMin) && (likeMin == 0.6);
+    obj = new TFScripal("matchEnd find( like 'Rechnung' ); loop");
+    obj->match("Rehcnung");
+    std::string got = joinResults(obj);
+    checkFix("like: config.set(\"likeMin\", 0.6)", setOk && (got == "Rehcnung"), got);
+    delete obj;
+    checkFix("like: config.set(\"likeMin\", 1.5) is refused", !config.set("likeMin", 1.5) && (config.likeMin == 0.6));
+    bool jsonOk = config.fromJSON("{ \"likeMin\": 0.7 }") && (config.likeMin == 0.7) &&
+                  (config.toJSON({"likeMin"}).find("\"likeMin\"") != std::string::npos);
+    checkFix("like: likeMin in JSON", jsonOk, config.toJSON({"likeMin"}));
+    config.set("likeMin", 0.8);
+    obj = new TFScripal("% = { \"likeMin\": 0.6 }\nmatchEnd find( like 'Rechnung' ); loop");
+    obj->match("Rehcnung");
+    checkFix("like: inline likeMin is temporary", (joinResults(obj) == "Rehcnung") && (config.likeMin == 0.8),
+             joinResults(obj) + " " + std::to_string(config.likeMin));
+    delete obj;
+    clearError();
+    checkFix("like: invalid likeMin in JSON is an error", !config.fromJSON("{ \"likeMin\": 2 }") && (config.likeMin == 0.8), errorMsg);
+    clearError();
+
+    // template arguments: the similarity as an argument, a call inside find()
+    templates.clear("likeFuzzy");
+    obj = new TFScripal("< likeFuzzy = { like[<2>] <1> } >\nmatchEnd find( < likeFuzzy {'Rechnung'}{0.7} > ); loop");
+    obj->match("Rechnunq Rechnxng Rxchnxng");
+    got = joinResults(obj);
+    checkFix("like: template < likeFuzzy = { like[<2>] <1> } > with {'Rechnung'}{0.7}",
+             (errorMsg == ERR_NONE) && (got == "Rechnunq|Rechnxng") && (joinTags(obj) == "similarity=0.88|similarity=0.70"),
+             got + " / " + joinTags(obj) + " " + errorMsg);
+    delete obj;
+    templates.clear("likeFuzzy");
+    clearError();
+    templates.clear("likeArgs");
+    obj = new TFScripal("< likeArgs = { 'x' <1> } >\nmatchEnd find( <likeArgs {'a'}> ); loop");
+    obj->match("xb xa");
+    got = joinResults(obj);
+    checkFix("template arguments in a call inside find()", (errorMsg == ERR_NONE) && (got == "xa"), got + " " + errorMsg);
+    delete obj;
+    templates.clear("likeArgs");
+    clearError();
+  }
+  // compile errors
+  for (auto &test : std::vector<std::pair<std::string, std::string>>{
+         {"matchEnd find( like int[1,9] ); loop", ERR_ATTR_LIKE}, {"matchEnd find( like blank ); loop", ERR_ATTR_LIKE},
+         {"matchEnd find( like '...' ); loop", ERR_ATTR_LIKE}, {"matchEnd find( like ); loop", ERR_ATTR_NO_OPERAND},
+         {"matchEnd find( like[1.5] 'x' ); loop", ERR_LIKE_RANGE}, {"matchEnd find( like[0.9,0.8] 'x' ); loop", ERR_RANGE_ORDER},
+         {"matchEnd find( like[abc] 'x' ); loop", ERR_BROKEN_RANGE}, {"matchEnd find( like[0.7 'x' ); loop", ERR_NO_RANGE_END},
+         {"matchEnd find( like [0.7] 'x' ); loop", ERR_NONE}, {"matchEnd find( like #n# ); loop", ERR_NONE}}) {
+    clearError();
+    obj = new TFScripal(test.first);
+    checkFix("compile '" + test.first + "' -> " + (test.second == ERR_NONE ? "ok" : test.second), errorMsg == test.second, errorMsg);
+    delete obj;
+  }
+  clearError();
+
   // ---- fixes in version 1.0.11 ----
   for (auto &test : std::vector<std::array<std::string, 3>>{
          // a decimal point without a digit after it is not part of the number

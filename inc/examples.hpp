@@ -824,7 +824,18 @@ static std::vector<TFExmpl> userExamples = {
      "\"url\": \"192.168.5.6\" \n}" }
 },
 
+// ***********************************************************************************\n
 
+{ "task: find invoice numbers 1000..99999 in an OCR text, where the word 'Rechnung' may be misspelled\n"
+  "how:  attribute like finds words similar to 'Rechnung' (similarity >= 0.8, in the result tag),\n"
+  "      followed by 'Nr.' and an integer in the range",
+
+  "matchEnd find( like 'Rechnung' blank 'Nr.' blank int[1000,99999] ); loop",
+
+  "Rechnunq Nr. 4711 vom 3.1., Mahnung Nr. 5, Rechnung Nr. 12345, Rechnung Nr. 77",
+
+  {"Rechnunq Nr. 4711", "Rechnung Nr. 12345"}
+},
 
 };
 

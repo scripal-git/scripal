@@ -79,6 +79,7 @@ class  TFScripal {
   std::size_t resultEnd = 0;                                  // pointer to end of result region, always at end of codepoint
   std::string curName = "";                                   // current name
   std::string curTag = "";                                     // current tag
+  TFNum likeSim = NO_VALUE;                                    // lowest similarity of 'like' operands in the result region
   bool resultStored = false;                                   // current operator stored a result
   bool prevResultStored = false;                               // previous operator stored a result
   std::size_t instPtr = 0;                                    // instruction pointer
@@ -100,6 +101,7 @@ class  TFScripal {
   void matchLogical(TFOperand& aOpd);
   bool posToText(TFOperand& aOpd, std::size_t aStart, std::size_t aEnd);
   void matchText(TFOperand& aOpd);
+  void matchLike(TFOperand& aOpd, const std::string &aTerm);
   void matchNumbers(TFOperand& aOpd);
   
   bool checkCondition(uint16_t aCondition);
@@ -134,7 +136,7 @@ class  TFScripal {
   void restoreState(TFState &aState, TFOperand &aOpd);
   
   void setMatch(uint16_t aResult);
-  void storeResult(std::size_t aBegin, std::size_t aEnd, const std::string& aResult, const std::string& aTag);
+  void storeResult(std::size_t aBegin, std::size_t aEnd, const std::string& aResult, const std::string& aTag, TFNum aRating = 0);
   void clearResult();
   void addNegMatch(std::size_t aPos, TFOperand &aOpd);
   void addPosMatch(TFOperand &aOpd);

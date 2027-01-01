@@ -1307,6 +1307,42 @@ std::size_t findWord(TFAccess &aText, std::size_t aIndex) {
 }
 
 // ***************************************************************************
+// is the code point a word separator? (white space and config.separators)
+// ***************************************************************************
+bool isSeparator(char32_t aCodePoint) {
+  return(isClass(aCodePoint, CL_SEPARATOR));
+}
+
+// ***************************************************************************
+// split a text into words, separated by white space and config.separators
+// aText  - UTF-8 text
+// return - words (without separators)
+// ***************************************************************************
+std::vector<std::string> splitWords(const std::string &aText) {
+  std::vector<std::string> result;
+  std::string word;
+  std::size_t index = 0;
+  char32_t codePoint = 0;
+
+  while (index < aText.size()) {
+    int len = getCP(aText, index, codePoint);
+    if (len <= 0)
+      len = 1;
+    if (isSeparator(codePoint)) {
+      if (word != "")
+        result.push_back(word);
+      word.clear();
+    } else {
+      word += aText.substr(index, len);
+    }
+    index += len;
+  }
+  if (word != "")
+    result.push_back(word);
+  return(result);
+}
+
+// ***************************************************************************
 // number base of a prefix letter: 'x' 16, 'o' 8, 'b' 2, else 0
 // ***************************************************************************
 static int prefixBase(char32_t aLetter) {

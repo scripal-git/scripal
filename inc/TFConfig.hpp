@@ -36,6 +36,8 @@ class  TFConfig {
   int patternBlock = PATTERN_JARO;                            // default pattern for block match
   int positionType = POS_UTF8;                                // result position type, UTF-8 or nan for non-UTF8 text
 
+  double likeMin = 0.8;                                       // minimum similarity of attribute 'like' without brackets (0..1)
+
   std::string logChannel = "default";                         // log channel to use, stdout, buffer or a file
   #ifdef LINUX
   std::string pdfReader = "pdftotext";                        // entire path to PDF parser , default: pdftotext
@@ -70,6 +72,8 @@ class  TFConfig {
   LIB_EXPORT bool get(const std::string &aKey, char32_t &aValue);
   LIB_EXPORT bool set(const std::string &aKey, int aValue);
   LIB_EXPORT bool get(const std::string &aKey, int &aValue);
+  LIB_EXPORT bool set(const std::string &aKey, double aValue);
+  LIB_EXPORT bool get(const std::string &aKey, double &aValue);
   LIB_EXPORT bool set(const std::string &aKey, const std::string &aValue);
   LIB_EXPORT bool get(const std::string &aKey, std::string &aValue);
   LIB_EXPORT bool set(const std::string &aKey, const std::vector<std::string> &aValue);

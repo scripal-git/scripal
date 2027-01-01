@@ -56,6 +56,7 @@ class TFCompile {
   void setControl(const TFIndentifier& aControl);
   void setCondition(const TFIndentifier&  aCondition);
   void setAttribute(const TFIndentifier&  aAttribute);
+  void setLikeRange(TFOperand &aOpd);
 
   std::size_t findAnyNumber(std::size_t aPosStart);
 

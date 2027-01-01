@@ -179,6 +179,48 @@ TFNum levenPlusDistance(const std::string &aStr1, const std::string aStr2) {
 }
 
 // ***************************************************************************
+// similarity of two words or phrases for the attribute 'like', algorithm of config.patternNearest
+// (case insensitive as the algorithms are)
+// aTerm    - term of the pattern
+// aText    - words of the text
+// return   - similarity 0..1 (1: equal)
+// **************************************************************************
+TFNum likeSimilarity(const std::string &aTerm, const std::string &aText) {
+  switch (config.patternNearest) {
+    case PATTERN_LEVEN_WORD:
+    case PATTERN_LEVEN:
+      return(levenDistance(aTerm, aText));
+    case PATTERN_LEVENPLUS_WORD:
+      return(levenPlusDistance(aTerm, aText));
+    case PATTERN_JARO:
+      return(jaroDistance(aTerm, aText));
+    case PATTERN_JAROWINKLER:
+    case PATTERN_JAROWINKLER_WORD:
+      return(jaroWinklerDistance(aTerm, aText));
+  }
+  return(0);
+}
+
+// ***************************************************************************
+// highest similarity that two strings with the given length ratio can reach (length pre-filter of 'like')
+// aRatio   - shorter length / longer length in code points (0..1)
+// return   - upper bound of likeSimilarity()
+// **************************************************************************
+TFNum likeBound(TFNum aRatio) {
+  TFNum jaro = (2 + aRatio) / 3;           // at most all characters of the shorter string match, no transpositions
+  switch (config.patternNearest) {
+    case PATTERN_JARO:
+      return(jaro);
+    case PATTERN_JAROWINKLER:
+    case PATTERN_JAROWINKLER_WORD:
+      // prefix bonus (at most 4 * 0.1) only above 0.7
+      return((jaro > 0.7) ? jaro + 0.4 * (1 - jaro) : jaro);
+  }
+  // Levenshtein: at least the length difference must be edited
+  return(aRatio);
+}
+
+// ***************************************************************************
 // find nearest matches in text
 // aSearch      - search string  
 // aText        - text to search through

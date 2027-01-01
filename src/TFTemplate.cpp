@@ -274,7 +274,7 @@ bool TFTemplate::apply(std::string &aSource, std::vector<std::string> &aArgs) {
     // get arguments in call
     std::vector<std::string> args;
     std::size_t startName = block[0] + ctrlTempBegin.size(), endName = nPos;
-    std::size_t curPosPtr = startName; 
+    std::size_t curPosPtr = 0;                  // position in tempCall (not in aSource)
     while(true) {
       innerBlock = getBlock(tempCall, curPosPtr, getCP(ctrlBlockBegin, 0),  getCP(ctrlBlockEnd, 0), ctrlEndPoints);
       if (innerBlock[0] == nPos)

@@ -294,7 +294,19 @@ async function main() {
     ["matchEnd find( unless 'honey ' 'bee' ); loop", "honey bee, bumble bee", ["bee"]],
     ["< road = { any( ~'street' ~'avenue' ~'road' ) } >\nmatchEnd find( int[1,99999] blank word blank < road > ); loop", "at 1007 Mountain Drive and 12 Baker Street", ["12 Baker Street"]],
     ["% = { \"decimalPoint\": \",\", \"thousandsSep\": \".\" }\nmatchEnd find( [1,10] ); loop", "Preis 7,5 und 12", ["7,5"]],
+    // attribute like (Scripal 1.0.12+)
+    ["matchEnd find( like 'Rechnung' ); loop", "Rechnunq, Mahnung, RECHNUNGEN", ["Rechnunq", "RECHNUNGEN"]],
+    ["matchEnd find( like 'Rechnung' blank 'Nr.' blank int[1000,99999] ); loop", "Rechnunq Nr. 4711, Mahnung Nr. 5, Rechnung Nr. 12345",
+     ["Rechnunq Nr. 4711", "Rechnung Nr. 12345"]],
+    ["matchEnd find( like[0.8,0.99] 'Rechnung' ); loop", "Rechnung Rechnunq", ["Rechnunq"]],
+    ["matchEnd find( like 'New York' ); loop", "new  york, Newark", ["new  york"]],
   ];
+  await check("like: similarity in the tag", async () => {
+    const r = await call("scripal_match", { pattern: "matchEnd find( like 'Rechnung' ); loop", text: "die Rechnunq" });
+    assert.ok(!r.error, r.text);
+    assert.equal(r.data.results[0].tag, "similarity=0.88");
+  });
+
   for (const [pattern, text, want] of examples) {
     await check(`guide example: ${pattern.split("\n").pop().slice(0, 60)}`, async () => {
       const r = await call("scripal_match", { pattern, text });

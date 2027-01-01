@@ -116,6 +116,14 @@ matches any number <= 0, also negative ones
 
 Signs, thousands separators, lists like '1,2,3', versions and dates like '1.2.3' or '31.12.2026' and scientific notation like '1e5' follow fixed rules, see [numbers in the text](/docs/Language.md#numbers-in-the-text).
 
+similar words are found with the attribute **like**, also together with numbers and other operands
+
+<pre>matchEnd find( like 'Rechnung' blank 'Nr.' blank int[1000,99999] ); loop</pre>
+finds 'Rechnung Nr. 12345' and the OCR error 'Rechnunq Nr. 4711', but not 'Mahnung Nr. 5'; the result tag holds the similarity ('similarity=0.88')
+
+<pre>matchEnd find( like[0.7] 'Rechnung' ); loop</pre>
+sets the minimum similarity to 0.7 (default 0.8, config value likeMin), like[0.8,0.99] finds similar words but not the word itself, like 'New York' compares two words, see the attribute [like](/docs/Language.md#operand-attributes)
+
 for more information see [Scripal language](/docs/Language.md) 
 
 ## nearest match
@@ -126,6 +134,7 @@ Example:
 scripal "test" "Find words like tests in here." -f 0.8
 </pre>
 finds the word 'tests', which has a similarity of at least 0.8 to 'test' (0.8 exactly). 0 means no similarity at all, 1 means equal.
+In a pattern, the attribute **like** does the same for single words or phrases, combined with any other operand.
 
 ## block match
 
