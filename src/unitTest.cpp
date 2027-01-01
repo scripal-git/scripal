@@ -1075,6 +1075,13 @@ void unitTestFixes() {
     obj->match("1");
     checkFix("inline unknown locale is an error", errorMsg != ERR_NONE, errorMsg);
     delete obj;
+    #ifdef WINDOWS
+    // not in the built-in table: from the Windows locales
+    clearError();
+    known = config.setLocale("ca-ES");
+    checkFix("setLocale 'ca-ES' from the Windows locales", known && (config.decimalPoint == ',') && (config.thousandsSep == '.'),
+             std::to_string((unsigned)config.decimalPoint) + " " + std::to_string((unsigned)config.thousandsSep) + " " + errorMsg);
+    #endif
     clearError();
     config.setLocale("en");
   }

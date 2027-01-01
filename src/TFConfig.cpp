@@ -7,6 +7,12 @@
 #include "text.hpp"
 #include "TFConfig.hpp"
 #include "extern.hpp"
+#ifdef WINDOWS
+  #ifndef NOMINMAX
+    #define NOMINMAX
+  #endif
+  #include <windows.h>
+#endif
 
 namespace Scripal {
 
@@ -270,6 +276,18 @@ bool TFConfig::setLocale(const std::string &aLocale) {
   };
 
   std::string name = trimText(aLocale);
+  #ifdef WINDOWS
+  if (name.empty()) {
+    // the user's locale in the Windows settings ('de-DE')
+    wchar_t userName[LOCALE_NAME_MAX_LENGTH];
+    if (GetUserDefaultLocaleName(userName, LOCALE_NAME_MAX_LENGTH) == 0) {
+      setError(ERR_INVALID_CONFIG + ", the environment's locale is unknown");
+      return(false);
+    }
+    for (const wchar_t *ch = userName; *ch != 0; ++ch)
+      name += (*ch < 128) ? (char)*ch : '?';
+  }
+  #else
   std::locale sysLocale;
   bool fromSystem = false;
   if (name.empty()) {
@@ -283,6 +301,7 @@ bool TFConfig::setLocale(const std::string &aLocale) {
       return(false);
     }
   }
+  #endif
 
   // 'de-CH.UTF-8@euro' -> 'de_ch'
   std::string key = lowerText(name);
@@ -302,6 +321,22 @@ bool TFConfig::setLocale(const std::string &aLocale) {
   }
 
   // not in the table: the system's locales
+  #ifdef WINDOWS
+  // Windows locale names like 'de-CH'; names Windows does not know resolve to a custom
+  // locale (LOCALE_CUSTOM_UNSPECIFIED) with the user's format and are refused
+  std::wstring localeName;
+  for (char ch : key)
+    localeName += (ch == '_') ? L'-' : (wchar_t)(unsigned char)ch;
+  LCID lcid = localeName.empty() ? 0 : LocaleNameToLCID(localeName.c_str(), 0);
+  wchar_t decimal[8], group[8];
+  if (!localeName.empty() && IsValidLocaleName(localeName.c_str()) && (lcid != 0) && (lcid != LOCALE_CUSTOM_UNSPECIFIED) &&
+      (GetLocaleInfoEx(localeName.c_str(), LOCALE_SDECIMAL, decimal, 8) > 0) &&
+      (GetLocaleInfoEx(localeName.c_str(), LOCALE_STHOUSAND, group, 8) > 0)) {
+    decimalPoint = (char32_t)decimal[0];
+    thousandsSep = (group[0] != 0) ? (char32_t)group[0] : (char32_t)',';
+    return(true);
+  }
+  #else
   std::vector<std::string> names;
   if (!fromSystem) {
     names = {name, name + ".UTF-8", name + ".utf8"};
@@ -324,6 +359,7 @@ bool TFConfig::setLocale(const std::string &aLocale) {
     if (fromSystem)
       break;
   }
+  #endif
 
   setError(ERR_INVALID_CONFIG + ", unknown locale '" + aLocale + "'");
   return(false);
