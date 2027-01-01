@@ -53,4 +53,14 @@ The solution holds 3 projects: <br>
 **scripal-dll**: builds the Scripal DLL in **win\x64\Debug\dll** or **win\x64\Release\dll**<br> 
 **scripal-lib**: builds the static library scripal.lib in **win\x64\Debug\lib** or **win\x64\Release\lib**<br> 
 
+## Installer
+The installer **scripal-setup-&lt;version&gt;.exe** is built with [Inno Setup 6](https://jrsoftware.org/isinfo.php) from **win\installer\scripal.iss**.
+Build the release version first, copy scripal.exe, scripal.dll and scripal.lib into one folder, then run in the repository root:
+<pre>
+iscc /DAppVersion=1.0.11 /DBinDir=C:\path\to\the\files /DOutputDir=C:\path\for\the\installer win\installer\scripal.iss
+</pre>
+AppVersion must be the version in inc\definitions.hpp. The GitHub workflow **.github\workflows\windows-build.yml** builds the installer the same way, installs it silently,
+tests the installed scripal.exe and uninstalls it; **ship/deployScripal.sh** adds the installer to the GitHub release.
+The AppId in scripal.iss identifies Scripal for upgrades and the uninstaller: never change it.
+
 

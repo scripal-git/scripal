@@ -19,6 +19,9 @@
   #define OutputDir "."
 #endif
 #define RepoURL "https://github.com/scripal-git/scripal"
+; scripal.dll is built with the DLL runtime (/MD) and needs the Visual C++ Redistributable 2015-2022,
+; scripal.exe is linked statically and runs without it
+#define VCRedistURL "https://aka.ms/vs/17/release/vc_redist.x64.exe"
 
 [Setup]
 ; the AppId identifies Scripal for upgrades and the uninstaller: never change it
@@ -121,10 +124,29 @@ begin
   RegWriteExpandStringValue(PathRoot, PathKey, 'Path', Copy(Paths, 2, Length(Paths) - 2));
 end;
 
+// the Visual C++ runtime DLLs scripal.dll needs
+function HasVCRuntime: Boolean;
+begin
+  Result := FileExists(ExpandConstant('{sys}\vcruntime140.dll')) and
+            FileExists(ExpandConstant('{sys}\vcruntime140_1.dll')) and
+            FileExists(ExpandConstant('{sys}\msvcp140.dll'));
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
+var
+  ErrorCode: Integer;
 begin
   if (CurStep = ssPostInstall) and WizardIsTaskSelected('addtopath') then
     AddToPath(ExpandConstant('{app}'));
+  if (CurStep = ssDone) and not HasVCRuntime then begin
+    Log('Visual C++ Redistributable missing: scripal.dll needs it, download: {#VCRedistURL}');
+    if not WizardSilent then
+      if MsgBox('scripal.exe is ready to use.' + #13#10#13#10 +
+                'scripal.dll (used by the Python, Java, JavaScript, C# and MCP wrappers) needs the ' +
+                'Microsoft Visual C++ Redistributable 2015-2022 (x64), which is not installed on this computer.' + #13#10#13#10 +
+                'Download it now?', mbConfirmation, MB_YESNO) = IDYES then
+        ShellExec('open', '{#VCRedistURL}', '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
+  end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

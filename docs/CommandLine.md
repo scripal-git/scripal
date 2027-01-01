@@ -12,6 +12,7 @@
 ## ready-to-use packages  
 
 [install packages](/docs/InstallPackage.md) <br>
+Under Windows, the [installer](/docs/InstallPackage.md#ms-windows-10--11-64-bit-installer) can add Scripal to the PATH, so that `scripal` runs in every cmd and PowerShell window. <br>
 
 ## running Scripal
 

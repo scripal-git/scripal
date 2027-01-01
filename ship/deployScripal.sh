@@ -5,10 +5,10 @@
 ## usage:  ship/deployScripal.sh [--dry-run]       (from any directory, do NOT use sudo)
 ##
 ## before: 1. set VERSION in inc/definitions.hpp (e.g. 1.0.7), commit and push it to main
-##         2. Windows files in ship/<version>/: scripal.exe  scripal.dll  scripal.lib
+##         2. Windows files in ship/<version>/: scripal.exe  scripal.dll  scripal.lib  scripal-setup-<version>.exe
 ##            if they are missing, the script downloads them from a successful Windows build of this
-##            or an earlier commit on main with the same src/, inc/ and win/, or builds them with
-##            GitHub Actions (.github/workflows/windows-build.yml)
+##            or an earlier commit on main with the same src/, inc/, win/ and LICENSE, or builds them with
+##            GitHub Actions (.github/workflows/windows-build.yml, the installer: win/installer/scripal.iss)
 ##
 ## the script then
 ##   - updates the download links (wrapper/js/install.js, docs/InstallPackage.md) and bumps the
@@ -16,7 +16,7 @@
 ##   - builds the Linux binaries and packages (ship.sh) and runs the tests
 ##   - creates the release files in ship/<version>/:
 ##       deb/rpm packages, scripal-so-linux-x64.tar.xz, scripal-dll-win32-x64.tar.xz,
-##       scripalWin.zip, scripalC.zip, scripalC++.zip, scripalCS.zip, scripalJava.zip,
+##       scripal-setup-<version>.exe (Windows installer), scripalWin.zip, scripalC.zip, scripalC++.zip, scripalCS.zip, scripalJava.zip,
 ##       scripalPython.zip, scripalJS.zip (only files tracked by git)
 ##   - commits the version changes and tags Scripal-<version>
 ##   - pushes main and the tag, creates the GitHub release with all files
@@ -81,24 +81,34 @@ if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
 fi
 
 # ---------------------------------------------------------------- Windows files
+winFiles=(scripal.exe scripal.dll scripal.lib "scripal-setup-$version.exe")
+winComplete() { local f; for f in "${winFiles[@]}"; do [ -s "$outDir/$f" ] || return 1; done; }
+# download the artifact of a Windows build into outDir (through a temporary folder: gh does not overwrite files)
+winDownload() {
+  local tmp; tmp="$(mktemp -d)"
+  gh run download "$1" -R "$repo" -n scripal-windows-x64 -D "$tmp" || { rm -rf "$tmp"; return 1; }
+  mkdir -p "$outDir" && cp -f "$tmp"/* "$outDir"/ && rm -rf "$tmp"
+}
 winMissing=false
 runId=""
-for f in scripal.exe scripal.dll scripal.lib; do [ -f "$outDir/$f" ] || winMissing=true; done
+winComplete || winMissing=true
 if $winMissing; then
   command -v gh >/dev/null && gh auth status >/dev/null 2>&1 || die "Windows files missing in $outDir, and GitHub CLI is not available to build them"
   head=$(git rev-parse HEAD)
   # reuse a successful Windows build of this commit or of an earlier commit on main, if nothing the
-  # Windows files are built from (src, inc, win) has changed since; GitHub keeps the artifact for 90 days
+  # Windows files are built from (src, inc, win, LICENSE in the installer) has changed since;
+  # GitHub keeps the artifact for 90 days
   while read -r id sha; do
     git merge-base --is-ancestor "$sha" "$head" 2>/dev/null || continue
-    git diff --quiet "$sha" "$head" -- src inc win || continue
+    git diff --quiet "$sha" "$head" -- src inc win LICENSE || continue
     runId=$id; runSha=$sha; break
   done < <(gh run list -R "$repo" --workflow windows-build.yml --limit 50 --json databaseId,headSha,conclusion \
              --jq '.[] | select(.conclusion == "success") | "\(.databaseId) \(.headSha)"')
   if [ -n "$runId" ]; then
-    info "using the Windows files of build $runId (commit ${runSha:0:7}, src/inc/win unchanged since) https://github.com/$repo/actions/runs/$runId"
-    mkdir -p "$outDir"
-    gh run download "$runId" -R "$repo" -n scripal-windows-x64 -D "$outDir" || { echo "download failed, building them again"; runId=""; }
+    info "using the Windows files of build $runId (commit ${runSha:0:7}, src/inc/win/LICENSE unchanged since) https://github.com/$repo/actions/runs/$runId"
+    winDownload "$runId" || { echo "download failed, building them again"; runId=""; }
+    # builds before the installer existed have only three files
+    if [ -n "$runId" ] && ! winComplete; then echo "build $runId has no installer, building the Windows files again"; runId=""; fi
   fi
 fi
 if $winMissing && [ -z "$runId" ]; then
@@ -116,11 +126,10 @@ if $winMissing && [ -z "$runId" ]; then
   info "waiting for Windows build $runId (https://github.com/$repo/actions/runs/$runId)"
   gh run watch "$runId" -R "$repo" --exit-status --interval 30 >/dev/null \
     || die "Windows build failed, see: gh run view $runId -R $repo --log-failed"
-  mkdir -p "$outDir"
-  gh run download "$runId" -R "$repo" -n scripal-windows-x64 -D "$outDir"
+  winDownload "$runId" || die "download of the Windows files of build $runId failed"
 fi
-for f in scripal.exe scripal.dll scripal.lib; do
-  [ -f "$outDir/$f" ] || die "Windows file missing: $outDir/$f"
+for f in "${winFiles[@]}"; do
+  [ -s "$outDir/$f" ] || die "Windows file missing: $outDir/$f"
 done
 strings "$outDir/scripal.dll" | grep -x "$version" >/dev/null || die "scripal.dll does not contain version $version, is it the right build?"
 
@@ -195,7 +204,7 @@ cd "$rootDir"
 
 assets=(
   "scripal.ubuntu_${version}_amd64.deb" "scripal.debian_${version}_amd64.deb" "scripal.fedora.${version}.x86_64.rpm"
-  scripal-so-linux-x64.tar.xz scripal-dll-win32-x64.tar.xz scripalWin.zip
+  scripal-so-linux-x64.tar.xz scripal-dll-win32-x64.tar.xz "scripal-setup-$version.exe" scripalWin.zip
   scripalC.zip scripalC++.zip scripalCS.zip scripalJava.zip scripalPython.zip scripalJS.zip
 )
 for a in "${assets[@]}"; do [ -s "$outDir/$a" ] || die "release file missing: $a"; done

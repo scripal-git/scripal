@@ -104,6 +104,7 @@ match ( embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] '.' embedded[0,2
 ##  getting started with the tool
 
 [get started on the command line](/docs/CommandLine.md) <br>
+ready-to-use packages: Ubuntu, Debian and Fedora packages, and a [Windows installer](/docs/InstallPackage.md#ms-windows-10--11-64-bit-installer) <br>
 
 ##  getting started with C++
 
