@@ -134,8 +134,12 @@ results can be exported in the following formats
 
 The configuration object **config** is a singleton per thread.
 
-* set the config according to a locale<br> 
-**config.setLocale(string aLocale)**
+* set the number format (decimalPoint and thousandsSep) of a language<br> 
+  aLocale is a language ('de'), a language and region ('de_CH' or 'de-CH'), also with an encoding ('de_DE.UTF-8'); 'C' and 'POSIX' are the default format ('.' and ','), '' is the locale of the environment (LANG, LC_ALL, Windows settings)<br>
+  a built-in table gives the same result on every computer: en, ja, zh, ko, he, th, es-MX, es-US '.' and ','; de, nl, es, it, pt, da, el, tr, id, ro, hr, sl, sr ',' and '.'; fr ',' and U+202F (narrow no-break space); ru, uk, pl, cs, sk, sv, fi, nb, no, hu, bg and fr-CA ',' and U+00A0 (no-break space); de-CH, de-LI, it-CH '.' and U+2019 (’); other locales are taken from the system's locales<br>
+  returns false and sets an error if the locale is unknown, the format is then not changed; only the current thread's config is changed, not the locale of the program (since version 1.0.11, before it changed nothing)<br>
+  the thousands separator is one character: if your texts use another one (a plain space, U+00A0 instead of U+202F), set thousandsSep after setLocale<br>
+**bool config.setLocale(string aLocale)**
 
 * get the config as a JSON string<br>
 **string config.toJSON()**

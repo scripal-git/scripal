@@ -169,6 +169,8 @@ Delivered 1400 units
 
 `column` counts characters starting at 1. `bytes` is the inclusive UTF-8 byte range.
 
+For texts in another number format, pass `locale`: `{ "text": "Summe 1.234,5 EUR", "min": 1000, "locale": "de" }` finds `1.234,5`. Known languages include `de`, `es`, `it`, `nl`, `pt` (1.234,5), `fr`, `ru`, `pl`, `sv` (1 234,5) and `de-CH` (1’234.5); without `locale` the English format (1,234.5) is used. `min` and `max` always use `.` as the decimal point. The locale needs Scripal library 1.0.11 or newer.
+
 ## Configuration
 
 Environment variables, all optional:
@@ -185,12 +187,14 @@ Example with restricted access:
 claude mcp add scripal -e SCRIPAL_MCP_ROOTS=$HOME/projects -- npx -y scripal-mcp@latest
 ```
 
-A pattern can also set number formats inline, for example for German numbers like `1.234,5`:
+A pattern can also set the number format inline, for example for German numbers like `1.234,5` (library 1.0.11 or newer):
 
 ```
-% = { "decimalPoint": ",", "thousandsSep": "." }
+% = { "locale": "de" }
 matchEnd find( [1000,5000] ); loop
 ```
+
+or with the characters themselves: `% = { "decimalPoint": ",", "thousandsSep": "." }`.
 
 ## Troubleshooting
 

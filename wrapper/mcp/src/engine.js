@@ -484,7 +484,17 @@ function plainNumber(v) {
 }
 
 // Build a pattern that finds numbers without the caller knowing Scripal syntax.
-function numberPattern({ min, max, kind = "any", embedded = false }) {
+// is the loaded library at least version aMin ("1.0.11")?
+function libraryAtLeast(aMin) {
+  const have = String(version()).split(".").map(Number);
+  const need = aMin.split(".").map(Number);
+  for (let i = 0; i < need.length; i++) {
+    if ((have[i] || 0) !== need[i]) return (have[i] || 0) > need[i];
+  }
+  return true;
+}
+
+function numberPattern({ min, max, kind = "any", embedded = false, locale }) {
   const fmt = (v) => {
     if (v === undefined || v === null || v === "") return undefined;
     // JSON numbers like 1e21 or 1e-7 stringify with an exponent, Scripal needs plain digits
@@ -507,7 +517,18 @@ function numberPattern({ min, max, kind = "any", embedded = false }) {
   const BIG = { any: "1e300", int: "9007199254740991", hex: "1fffffffffffff", oct: "377777777777777777", bin: "1".repeat(53) }[kind];
   const lower = lo !== undefined ? lo : (kind === "any" || kind === "int" ? "-" + BIG : "0");
   const range = `[${lower},${hi !== undefined ? hi : BIG}]`;
-  return `matchEnd find( ${attrs.join(" ")}${range} ); loop`;
+  const pattern = `matchEnd find( ${attrs.join(" ")}${range} ); loop`;
+  if (locale === undefined || locale === null || locale === "") return pattern;
+  // number format of the text: inline configuration, the library resets it after the run
+  const loc = String(locale).trim();
+  if (!/^[A-Za-z]{1,8}([_-][A-Za-z0-9]{1,8})*(\.[A-Za-z0-9-]+)?(@[A-Za-z0-9]+)?$/.test(loc)) {
+    throw new InputError(`'${loc}' is not a locale, use a language like 'de' or 'de-CH'`);
+  }
+  // older libraries ignore the key and would read the numbers in the default format
+  if (!libraryAtLeast("1.0.11")) {
+    throw new InputError(`locale needs Scripal library 1.0.11 or newer, this is ${version()}`);
+  }
+  return `% = { "locale": "${loc}" }\n${pattern}`;
 }
 
 module.exports = {

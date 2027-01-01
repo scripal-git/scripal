@@ -1038,6 +1038,47 @@ void unitTestFixes() {
     checkFix("numbers: '" + test[1] + "' with " + test[0].substr(test[0].rfind("find(")), got == test[2], got);
     delete obj;
   }
+  // setLocale: built-in table, spellings, unknown locales, non-ASCII thousands separators
+  for (auto &test : std::vector<std::array<std::string, 3>>{
+         {"de", "1.234,5 1,5", "1.234,5"}, {"de-DE", "1.234,5 1,5", "1.234,5"}, {"de_DE.UTF-8", "1.234,5 1,5", "1.234,5"},
+         {"es_ES", "1.234,5", "1.234,5"}, {"es-MX", "1,234.5", "1,234.5"}, {"en_US", "1,234.5 1.234,5", "1,234.5"},
+         {"C", "1,234.5", "1,234.5"}, {"de_CH", "1\xe2\x80\x99" "234.5 1.5", "1\xe2\x80\x99" "234.5"},
+         {"fr_FR", "1\xe2\x80\xaf" "234,5 1,5", "1\xe2\x80\xaf" "234,5"}, {"ru", "1\xc2\xa0" "234,5 1,5", "1\xc2\xa0" "234,5"}}) {
+    clearError();
+    bool known = config.setLocale(test[0]);
+    obj = new TFScripal("matchEnd find( [1000,2000] ); loop");
+    obj->match(test[1]);
+    std::string got = joinResults(obj);
+    checkFix("setLocale '" + test[0] + "'", known && (got == test[2]), got);
+    delete obj;
+  }
+  {
+    clearError();
+    config.setLocale("de");
+    bool known = config.setLocale("xx_YY");
+    checkFix("setLocale unknown locale: false, error, format unchanged",
+             !known && (errorMsg != ERR_NONE) && (config.decimalPoint == ',') && (config.thousandsSep == '.'), errorMsg);
+    clearError();
+    config.setLocale("en");
+    obj = new TFScripal("% = { \"locale\": \"de\" }\nmatchEnd find( [@,@] ); loop");
+    obj->match("1.234,5 0,100,55");
+    std::string got = joinResults(obj);
+    checkFix("inline locale", (got == "1.234,5|0|100|55") && (config.decimalPoint == '.'), got);
+    delete obj;
+    obj = new TFScripal("% = { \"locale\": \"de\", \"thousandsSep\": \" \" }\nmatchEnd find( [@,@] ); loop");
+    obj->match("1 234,5");
+    got = joinResults(obj);
+    checkFix("inline locale, explicit thousandsSep wins", got == "1 234,5", got);
+    delete obj;
+    clearError();
+    obj = new TFScripal("% = { \"locale\": \"xx\" }\nmatchEnd find( [@,@] ); loop");
+    obj->match("1");
+    checkFix("inline unknown locale is an error", errorMsg != ERR_NONE, errorMsg);
+    delete obj;
+    clearError();
+    config.setLocale("en");
+  }
+
   // replace keeps the period after a number
   clearError();
   obj = new TFScripal("matchEnd find( [@,@] ); loop");

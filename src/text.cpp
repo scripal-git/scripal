@@ -91,14 +91,40 @@ bool isDigit(char32_t aCodePoint, bool aAttrs[_SP_ATTR_END]) {
 // aThousandsSep - thousands separator
 // return true if successfull
 // ****************************************************************************
+// Poco takes the separators as char: a number with other separators (U+00A0, U+2019 ...) is
+// rewritten with '.' as decimal point and without thousands separators
+static std::string asciiSeparators(const std::string &aString, char32_t aDecimalPoint, char32_t aThousandsSep) {
+  std::string buffer;
+  for (std::size_t pos = 0; pos < aString.size(); ) {
+    char32_t codePoint;
+    int len = getCP(aString, pos, codePoint);
+    if (len <= 0)
+      len = 1;
+    if (codePoint == aDecimalPoint)
+      buffer += '.';
+    else if (codePoint != aThousandsSep)
+      buffer.append(aString, pos, len);
+    pos += len;
+  }
+  return(buffer);
+}
+
 bool textTFNumToNum(const std::string &aString, TFNum &aNum, char32_t aDecimalPoint, char32_t aThousandsSep) {
   try {
+    std::string buffer;
+    const std::string *source = &aString;
+    if ((aDecimalPoint > 127) || (aThousandsSep > 127)) {
+      buffer = asciiSeparators(aString, aDecimalPoint, aThousandsSep);
+      source = &buffer;
+      aDecimalPoint = '.';
+      aThousandsSep = ',';
+    }
     if (config.translateDigits) {
-      std::string buffer = aString;
-      convertStrDigits(buffer);
-      aNum = Poco::NumberParser::parseFloat(buffer, aDecimalPoint, aThousandsSep);
+      std::string digits = *source;
+      convertStrDigits(digits);
+      aNum = Poco::NumberParser::parseFloat(digits, (char)aDecimalPoint, (char)aThousandsSep);
     } else {
-      aNum = Poco::NumberParser::parseFloat(aString, aDecimalPoint, aThousandsSep);
+      aNum = Poco::NumberParser::parseFloat(*source, (char)aDecimalPoint, (char)aThousandsSep);
     }
   } catch (std::exception &aExp) {
     aNum = NAN;
@@ -115,13 +141,13 @@ bool textTFNumToNum(const std::string &aString, TFNum &aNum, char32_t aDecimalPo
 // ****************************************************************************
 bool textUIntToNum(const std::string &aString, TFNum &aNum) {
   try {
-    if (config.translateDigits) {
-      std::string buffer = aString;
+    char32_t thousandsSep = config.thousandsSep;
+    std::string buffer = (thousandsSep > 127) ? asciiSeparators(aString, (char32_t)0xFFFFFFFF, thousandsSep) : aString;
+    if (thousandsSep > 127)
+      thousandsSep = ',';
+    if (config.translateDigits)
       convertStrDigits(buffer);
-      aNum = Poco::NumberParser::parseUnsigned64(buffer, config.thousandsSep);
-    } else {
-      aNum = Poco::NumberParser::parseUnsigned64(aString, config.thousandsSep);
-    }
+    aNum = Poco::NumberParser::parseUnsigned64(buffer, (char)thousandsSep);
   } catch (std::exception &aExp) {
     aNum = NAN;
     return(false);

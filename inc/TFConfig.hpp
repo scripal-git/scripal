@@ -59,12 +59,9 @@ class  TFConfig {
   LIB_EXPORT bool setTemp(const std::string &aJSON);
   LIB_EXPORT bool resetTemp();
  
-  // set language (specifiyng number format)
-  LIB_EXPORT bool setLocale(const std::string &aLang) {  std::setlocale(LC_ALL, std::string(aLang + ".UTF-8").c_str());
-    decimalPoint = (char32_t)std::use_facet< std::numpunct<char> >(std::cout.getloc()).decimal_point();
-    thousandsSep = (char32_t)std::use_facet< std::numpunct<char> >(std::cout.getloc()).thousands_sep();
-    return(true);    
-  };
+  // set the number format (decimalPoint, thousandsSep) of a language: 'de', 'de_CH', 'fr-FR', 'de_DE.UTF-8',
+  // '' for the environment's locale; false and an error if the locale is unknown
+  LIB_EXPORT bool setLocale(const std::string &aLocale);
   
   // C++ getters/setters for different values
   LIB_EXPORT bool set(const std::string &aKey, bool aValue);

@@ -68,8 +68,9 @@ unless 'x' (only if not preceded by x) | last / notlast (condition for the last 
     matchEnd find( int[1,99999] blank word blank < road > ); loop
 
 ## Inline configuration (first line of the pattern)
-    % = { "decimalPoint": ",", "thousandsSep": "." }
-(e.g. for German number formats).
+    % = { "locale": "de" }
+number format of a language: de, es, it, nl (1.234,5), fr, ru, pl, sv (1 234,5), de-CH (1’234.5);
+or set the characters yourself: % = { "decimalPoint": ",", "thousandsSep": "." }
 
 ## Verified examples
 - integers 100..200 ............ matchEnd find( int[100,200] ); loop

@@ -90,6 +90,18 @@ async function main() {
     assert.deepEqual(texts(h.data), ["1FF"]);
   });
 
+  await check("find_numbers: locale", async () => {
+    const de = await call("scripal_find_numbers", { text: "Summe 1.234,5 EUR, Liste 0,100,55", min: 50, max: 2000, locale: "de" });
+    assert.deepEqual(texts(de.data), ["1.234,5", "100", "55"]);
+    assert.ok(de.data.pattern.startsWith('% = { "locale": "de" }'));
+    const fr = await call("scripal_find_numbers", { text: "total 1\u202f234,5 €", min: 1000, locale: "fr-FR" });
+    assert.deepEqual(texts(fr.data), ["1\u202f234,5"]);
+    const en = await call("scripal_find_numbers", { text: "1.234,5 and 1,234.5", min: 1000 });
+    assert.deepEqual(texts(en.data), ["1,234.5"]);
+    assert.ok((await call("scripal_find_numbers", { text: "1", locale: "xx" })).error);
+    assert.ok((await call("scripal_find_numbers", { text: "1", locale: 'de" } x' })).error);
+  });
+
   await check("find_similar: words at line starts (newline is a separator)", async () => {
     const r = await call("scripal_find_similar", { query: "invoce", text: "shipped\nInvoice total\r\nx\tInvoices", min_similarity: 0.7 });
     assert.deepEqual(texts(r.data), ["Invoice", "Invoices"]);

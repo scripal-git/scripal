@@ -1,6 +1,7 @@
 // Copyright © 2025 Oliver Flick + Miroslaw Kuziemski  
 // License:  BSL 1.0
 
+#include <locale>
 #include "definitions.hpp"
 #include "general.hpp"
 #include "text.hpp"
@@ -242,6 +243,92 @@ std::string TFConfig::toJSON(std::vector<std::string> aVec) {
 // aJSON - config as JSON
 // return - true if valid JSON 
 // ****************************************************************************
+// ****************************************************************************
+// number format of a language: decimal point and thousands separator
+// the built-in table (common usage, as in the Unicode CLDR) gives the same result on every
+// computer; other locales are looked up in the system's locales
+// aLocale - language ('de'), language and region ('de_CH', 'de-CH'), also with an encoding
+//           ('de_DE.UTF-8'); 'C', 'POSIX' are the default ('.' and ','), '' is the environment's locale
+// return  - true if the locale is known, else false and an error (the format is not changed)
+// ****************************************************************************
+bool TFConfig::setLocale(const std::string &aLocale) {
+  struct NumberFormat { const char *name; char32_t decimalPoint; char32_t thousandsSep; };
+  // region first, then language; U+2019 right single quotation mark, U+00A0 no-break space,
+  // U+202F narrow no-break space
+  static const NumberFormat formats[] = {
+    {"de_ch", '.', U'\u2019'}, {"de_li", '.', U'\u2019'}, {"it_ch", '.', U'\u2019'},
+    {"es_mx", '.', ','}, {"es_us", '.', ','}, {"fr_ca", ',', U'\u00A0'},
+    {"c", '.', ','}, {"posix", '.', ','},
+    {"en", '.', ','}, {"ja", '.', ','}, {"zh", '.', ','}, {"ko", '.', ','}, {"he", '.', ','}, {"th", '.', ','},
+    {"de", ',', '.'}, {"nl", ',', '.'}, {"es", ',', '.'}, {"it", ',', '.'}, {"pt", ',', '.'}, {"da", ',', '.'},
+    {"el", ',', '.'}, {"tr", ',', '.'}, {"id", ',', '.'}, {"ro", ',', '.'}, {"hr", ',', '.'}, {"sl", ',', '.'},
+    {"sr", ',', '.'},
+    {"fr", ',', U'\u202F'},
+    {"ru", ',', U'\u00A0'}, {"uk", ',', U'\u00A0'}, {"pl", ',', U'\u00A0'}, {"cs", ',', U'\u00A0'},
+    {"sk", ',', U'\u00A0'}, {"sv", ',', U'\u00A0'}, {"fi", ',', U'\u00A0'}, {"nb", ',', U'\u00A0'},
+    {"no", ',', U'\u00A0'}, {"hu", ',', U'\u00A0'}, {"bg", ',', U'\u00A0'},
+  };
+
+  std::string name = trimText(aLocale);
+  std::locale sysLocale;
+  bool fromSystem = false;
+  if (name.empty()) {
+    // the environment's locale (LANG, LC_ALL ...)
+    try {
+      sysLocale = std::locale("");
+      name = sysLocale.name();
+      fromSystem = true;
+    } catch (const std::exception &) {
+      setError(ERR_INVALID_CONFIG + ", the environment's locale is unknown");
+      return(false);
+    }
+  }
+
+  // 'de-CH.UTF-8@euro' -> 'de_ch'
+  std::string key = lowerText(name);
+  key = key.substr(0, key.find_first_of(".@"));
+  for (auto &ch : key)
+    if (ch == '-') ch = '_';
+  std::string language = key.substr(0, key.find('_'));
+
+  for (const std::string &candidate : {key, language}) {
+    for (const auto &format : formats) {
+      if (candidate == format.name) {
+        decimalPoint = format.decimalPoint;
+        thousandsSep = format.thousandsSep;
+        return(true);
+      }
+    }
+  }
+
+  // not in the table: the system's locales
+  std::vector<std::string> names;
+  if (!fromSystem) {
+    names = {name, name + ".UTF-8", name + ".utf8"};
+    std::string dashed = name;
+    for (auto &ch : dashed)
+      if (ch == '_') ch = '-';
+    if (dashed != name)
+      names.push_back(dashed);
+  }
+  for (std::size_t i = 0; fromSystem || (i < names.size()); ++i) {
+    try {
+      std::locale loc = fromSystem ? sysLocale : std::locale(names[i]);
+      const auto &punct = std::use_facet<std::numpunct<wchar_t>>(loc);
+      decimalPoint = (char32_t)punct.decimal_point();
+      thousandsSep = (punct.thousands_sep() != 0) ? (char32_t)punct.thousands_sep() : (char32_t)',';
+      return(true);
+    } catch (const std::exception &) {
+      // try the next spelling
+    }
+    if (fromSystem)
+      break;
+  }
+
+  setError(ERR_INVALID_CONFIG + ", unknown locale '" + aLocale + "'");
+  return(false);
+}
+
 bool TFConfig::fromJSON(const std::string &aJSON) {
   std::string keyName = "";
 
@@ -260,6 +347,13 @@ bool TFConfig::fromJSON(const std::string &aJSON) {
         if (!set(keyName, value.convert<bool>()))
           throw std::exception(); 
     };
+
+    // a locale sets decimalPoint and thousandsSep, explicit values below win
+    keyName = "locale";
+    value = cJSON->get(keyName);
+    if (!value.isEmpty())
+      if (!setLocale(value.convert<std::string>()))
+        return(false);
 
     std::array keysChar32{ "decimalPoint", "thousandsSep", "posSign", "negSign"};
     for(int i = 0; i < keysChar32.size(); ++i) {

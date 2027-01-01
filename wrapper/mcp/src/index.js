@@ -90,12 +90,15 @@ function createServer() {
         .describe("'any' = integers and decimals (default), 'int' = integers only, or a number base."),
       embedded: z.boolean().optional()
         .describe("Also find numbers right after letters/symbols (17 in 'A17', 45 in '#45'). Default false: numbers not preceded by a letter (units after them are fine: 45 in '45kg')."),
+      locale: z.string().optional()
+        .describe("Number format of the text, as a language: 'de', 'es', 'it', 'nl' (1.234,5), 'fr', 'ru', 'pl', 'sv' (1 234,5), 'de-CH' (1’234.5). " +
+          "Default: English format (1,234.5). min and max are always written with '.' as the decimal point."),
       max_results: maxResults(100),
     },
     annotations: { title: "Find numbers in a range", ...READ_ONLY },
   }, handle((a) => {
     oneSource(a);
-    const pattern = engine.numberPattern({ min: a.min, max: a.max, kind: a.kind, embedded: a.embedded });
+    const pattern = engine.numberPattern({ min: a.min, max: a.max, kind: a.kind, embedded: a.embedded, locale: a.locale });
     const res = engine.match({ pattern, text: a.text, file: a.file, maxResults: a.max_results ?? 100 });
     return { pattern, ...res };
   }));

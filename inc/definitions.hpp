@@ -73,6 +73,9 @@ namespace Scripal {
 // library version
 const std::string VERSION  = "1.0.11";
 // V_1.0.11
+// config.setLocale works: built-in table of languages, system locales, error for unknown locales, no change of the
+//   program's locale (it changed nothing); JSON config key 'locale'; non-ASCII separators (U+00A0, U+2019) convert
+// MCP server: scripal_find_numbers has a parameter locale ('de', 'fr', 'de-CH' ...)
 // a decimal point without a digit after it is not part of the number: '5.' is 5, replace keeps the period
 // '.' between digits more than once ('1.2.3', '192.168.0.1', '31.12.2026') is no number (were 1.2, 192.168),
 //   unless it is a valid thousands grouping ('12.345.678' with thousandsSep '.')

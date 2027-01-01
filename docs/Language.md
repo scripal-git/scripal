@@ -170,7 +170,7 @@ special attributes: int, hex, oct, bin, embedded
 
 ### numbers in the text
 
-The examples use the default configuration (decimalPoint '.', thousandsSep ','), the German configuration is `% = { "decimalPoint": ",", "thousandsSep": "." }`. The results are for [@,@] unless another range is given.
+The examples use the default configuration (decimalPoint '.', thousandsSep ','), the German configuration is `% = { "locale": "de" }` (the same as `% = { "decimalPoint": ",", "thousandsSep": "." }`). The results are for [@,@] unless another range is given.
 
 | text | English (default) | German | rule |
 |---|---|---|---|
@@ -463,6 +463,9 @@ config values:
 - translateDigits                        : boolean, set true to convert digits of the current language to 0,1 .., slight performance penalty (default: false)
 
 - verboseResult                          : boolean, set true for very detailed results (default: false)
+
+- locale                                 : string, sets decimalPoint and thousandsSep for a language, as config.setLocale: 'de' (1.234,5), 'fr' (1 234,5), 'de-CH' (1’234.5), 'en' (1,234.5); decimalPoint and thousandsSep given in the same configuration win; an unknown locale is an error (since version 1.0.11)<br>
+  <pre>example: % = { "locale": "de" }</pre>
 
 - decimalPoint                           : character, decimal point of the current language (default: '.')
 
