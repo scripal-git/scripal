@@ -198,7 +198,29 @@ Special cases:
 - **Lists without spaces:** digit groups joined by ',' more than once are checked as a whole. In the default configuration the run is one number only if it is a valid thousands grouping as a whole ('1,234,567', '10,200,300'), otherwise it is a list: '3.6,-900,20,40,675,0,100' gives 3.6, -900, 20, 40, 675, 0, 100, and '1,234,5' gives 1, 234, 5. In the German configuration every such run is a list. A single separator says nothing about a list: '40,675' is 40675 (default) or 40.675 (German). Write lists with a space after the comma ('10, 200, 300') to be sure.
 - **The sentence end:** in 'Version 1.2. Next', 1.2 is found (default configuration), the period ends the sentence.
 - **Groups of a number** are not numbers of their own: [0,1000] finds nothing in '1,234,567' (default) or '1.234.567' (German).
+- **number formats of other languages:** see [number formats of languages](#number-formats-of-languages-locale).
 - **embedded** numbers are digits anywhere and ignore all of these rules: embedded[0,1000] finds 3, 6, 900 in '3.6.-900' (with a negative range like embedded[@,@] the sign counts: -900), embedded finds 31, 12, 2026 in '31.12.2026' and embedded hex finds 1F in '0x1F'.
+
+### number formats of languages (locale)
+
+The configuration key **locale** (`% = { "locale": "de" }`) and config.setLocale set decimalPoint and thousandsSep for a language (since version 1.0.11). A built-in table gives the same result on every computer, also where no locales are installed (Docker, servers). It holds 30 languages and 6 regional variants:
+
+| decimal point | thousands separator | example | locales |
+|---|---|---|---|
+| `.` | `,` | 1,234.5 | en (English), ja (Japanese), zh (Chinese), ko (Korean), he (Hebrew), th (Thai), es-MX, es-US (Spanish in Mexico and the USA), C, POSIX |
+| `,` | `.` | 1.234,5 | de (German), nl (Dutch), es (Spanish), it (Italian), pt (Portuguese), da (Danish), el (Greek), tr (Turkish), id (Indonesian), ro (Romanian), hr (Croatian), sl (Slovenian), sr (Serbian) |
+| `,` | U+202F narrow no-break space | 1 234,5 | fr (French) |
+| `,` | U+00A0 no-break space | 1 234,5 | ru (Russian), uk (Ukrainian), pl (Polish), cs (Czech), sk (Slovak), sv (Swedish), fi (Finnish), nb, no (Norwegian), hu (Hungarian), bg (Bulgarian), fr-CA (French in Canada) |
+| `.` | U+2019 ’ | 1’234.5 | de-CH, de-LI, it-CH (Switzerland, Liechtenstein) |
+
+- **spellings:** a language ('de'), a language and region ('de_DE', 'de-DE'), also with an encoding or modifier ('de_DE.UTF-8', 'de_DE@euro'), upper or lower case. A region not in the table uses its language: 'de-AT' and 'pt-BR' give ',' and '.'
+- **other languages** are looked up in the locales of the system: under Linux the installed locales (`locale -a`), under Windows the Windows locale names ('ca-ES' gives ',' and '.')
+- **unknown locales** ('xx', 'klingon') are an error, the number format is not changed
+- **'' (empty)** is the locale of the environment: LANG or LC_ALL under Linux, the user's region setting under Windows. This is only used when asked for: the default format stays '.' and ',', so a pattern gives the same result on every computer
+- **one character:** the thousands separator is one character. French texts often use a plain space or U+00A0 instead of U+202F: set thousandsSep after the locale, `% = { "locale": "fr", "thousandsSep": "\u00a0" }`. A plain space as thousands separator is possible (`"thousandsSep": " "`), but then lists like '10 200 300' are one number
+- **explicit values win:** decimalPoint and thousandsSep in the same configuration override the locale
+- **Scripal source:** the decimal point in patterns is always '.', [1.5,2.5] is the same with every locale
+- only the configuration of the current thread changes, not the locale of the program
 
 ## logical operand
 
@@ -464,7 +486,7 @@ config values:
 
 - verboseResult                          : boolean, set true for very detailed results (default: false)
 
-- locale                                 : string, sets decimalPoint and thousandsSep for a language, as config.setLocale: 'de' (1.234,5), 'fr' (1 234,5), 'de-CH' (1’234.5), 'en' (1,234.5); decimalPoint and thousandsSep given in the same configuration win; an unknown locale is an error (since version 1.0.11)<br>
+- locale                                 : string, sets decimalPoint and thousandsSep for a language, as config.setLocale: 'de' (1.234,5), 'fr' (1 234,5), 'de-CH' (1’234.5), 'en' (1,234.5); decimalPoint and thousandsSep given in the same configuration win; an unknown locale is an error; all languages: [number formats of languages](#number-formats-of-languages-locale) (since version 1.0.11)<br>
   <pre>example: % = { "locale": "de" }</pre>
 
 - decimalPoint                           : character, decimal point of the current language (default: '.')

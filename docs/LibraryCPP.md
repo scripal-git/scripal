@@ -430,6 +430,15 @@ std::string TFConfig::toJSON(std::vector<std::string> aVec);
 bool TFConfig::fromJSON(const std::string &aJSON);
 
 // ****************************************************************************
+// set the number format (decimalPoint, thousandsSep) of a language
+// aLocale - 'de', 'de-CH', 'de_DE.UTF-8', 'C'; "" = locale of the environment
+//           (languages: /docs/Language.md#number-formats-of-languages-locale)
+// return  - true if the locale is known, else false and an error (format not changed)
+// example - getConfig()->setLocale("de"): '1.234,5' is read as 1234.5
+// ****************************************************************************
+bool TFConfig::setLocale(const std::string &aLocale);
+
+// ****************************************************************************
 // store config in given file 
 // aFile   - file name
 // return  - true on success

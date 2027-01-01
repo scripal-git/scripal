@@ -296,8 +296,11 @@ bool getResultCSV(int aObjID, const char** aResult, int* aResultLen);
 bool getResultHRF(int aObjID, const char** aResult, int* aResultLen);
 
 // ****************************************************************************  
-// set config according to given locale 
-// aLoc, aLocLen - locale
+// set the number format (decimalPoint, thousandsSep) of a language in the config of the thread
+// aLoc, aLocLen - locale: 'de', 'de-CH', 'de_DE.UTF-8', 'C'; "" = locale of the environment
+//                 (languages: /docs/Language.md#number-formats-of-languages-locale)
+// return        - true if the locale is known, else false and an error (format not changed)
+// example       - configSetLocale("de", 2): '1.234,5' is read as 1234.5
 // ****************************************************************************
 bool configSetLocale(const char* aLoc, int aLocLen);
 

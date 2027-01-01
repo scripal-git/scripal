@@ -46,6 +46,13 @@ Console.ReadKey();
 **TFScripal** objects hold native memory: release them with **Dispose()** or a **using** statement, on the thread that created them
 (the library keeps its objects per thread, so the garbage collector cannot release them).<br>
 
+## number formats of other languages
+By default numbers are read in the English format (1,234.5). For texts in another format set the locale, for example German (1.234,5):
+<pre>
+Scripal.config.setLocale("de");   // throws ArgumentException for an unknown locale
+</pre>
+or put it in the first line of the pattern: **% = { "locale": "de" }**. All languages: [number formats of languages](/docs/Language.md#number-formats-of-languages-locale) <br>
+
 For more information see [matching with Scripal](/docs/IntroMatching.md) and [library](/docs/LibraryBase.md) <br>
 
 

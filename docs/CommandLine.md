@@ -143,6 +143,12 @@ replace the word "dog" (all occurrences) in the file dog.txt with "cat", the res
 scripal "match find('dog'); end; loop;" -b dog.txt -r "cat"
 </pre>
 
+find the amounts between 1000 and 5000 in German number format (1.234,5), the first line of the pattern sets the locale
+<pre>
+scripal "% = { \"locale\": \"de\" }
+matchEnd find( [1000,5000] ); loop" "Summe: 1.234,50 EUR, Rabatt 0,5 %, Gesamt 6.000 EUR"
+</pre>
+
 split a string at spaces
 <pre>
 scripal "match find( blank ); ifMatch end; loop" "    test1 test2    test3   " -s

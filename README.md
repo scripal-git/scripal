@@ -49,7 +49,7 @@ use templates for repeating patterns:<br>
 * **functional:** Match results can be held in variables (called names) and used in further matches, and templates work like functions.<br><br> 
 * **similarity:** Finds similar words and text (example: nearest distance comparison) and evaluates how different two text blocks are.<br><br> 
 * **comprehensible:** Produces debug information at compile time and run time.<br><br>
-* **internationalization:** Scripal takes internationalization seriously and supports most natural languages, e.g. digits in other scripts.<br><br>
+* **internationalization:** Scripal takes internationalization seriously and supports most natural languages, e.g. digits in other scripts, and the number formats of 30 languages (1,234.5, 1.234,5, 1 234,5, 1’234.5) with one setting: `% = { "locale": "de" }`.<br><br>
 * **deterministic:** Produces the same result in any programming language on any OS, and supports UTF-8, UTF-16, UTF-32, Windows code pages and most other popular character encodings.<br><br>
 * **more intuitive and precise than RegEx** e.g.: find all numbers in the range 380-1400<br>
  RegEx: &nbsp; **\b(3[8-9][0-9]|[4-9][0-9]{2}|1[0-3][0-9]{2}|1400)\b**<br>
