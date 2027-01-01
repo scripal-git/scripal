@@ -995,6 +995,42 @@ void unitTestFixes() {
     clearError();
   }
 
+  // ---- fixes in version 1.0.11 ----
+  for (auto &test : std::vector<std::array<std::string, 3>>{
+         // a decimal point without a digit after it is not part of the number
+         {"matchEnd find( [@,@] ); loop", "Price is 5. Next 7.5 .5 1,234. end", "5|7.5|.5|1,234"},
+         // versions and IP addresses are no numbers, embedded finds the parts
+         {"matchEnd find( [@,@] ); loop", "1.2.3 192.168.0.1 version 1.2. Next", "1.2"},
+         {"matchEnd find( [150,200] ); loop", "IP 192.168.0.1", ""},
+         {"matchEnd find( embedded[@,@] ); loop", "192.168.0.1", "192|168|0|1"},
+         // prefixes
+         {"matchEnd find( [0,10] ); loop", "0x1F 0b101 0o17 0", "0"},
+         {"matchEnd find( hex[1F,1F] ); loop", "0x1F 1F 0x20", "0x1F|1F"},
+         {"matchEnd find( hex[0x10,0x20] ); loop", "0x1F 0x30", "0x1F"},
+         {"matchEnd find( bin[101,101] ); loop", "0b101 101 0x11", "0b101|101"},
+         {"matchEnd find( oct[17,17] ); loop", "0o17 17", "0o17|17"},
+         {"matchEnd find( embedded hex[@,@] ); loop", "0x1F", "1F"},
+         // scientific notation
+         {"matchEnd find( [@,@] ); loop", "1e5 2E-3 1.5e+10 5em 7E+ -4e2", "1e5|2E-3|1.5e+10|5|7|-4e2"},
+         {"matchEnd find( [100000,100000] ); loop", "1e5 100000 1", "1e5|100000"},
+         {"matchEnd find( int[@,@] ); loop", "1e5 12 5em", "12|5"},
+         {"matchEnd find( [1e2,2e2] ); loop", "150 99 1.5e2", "150|1.5e2"},
+         {"% = { \"decimalPoint\": \",\", \"thousandsSep\": \".\" }\nmatchEnd find( [@,@] ); loop", "1.234,5 1,5e3 5, 31.12.2026", "1.234,5|1,5e3|5|31|12|2026"}}) {
+    clearError();
+    obj = new TFScripal(test[0]);
+    obj->match(test[1]);
+    std::string got = joinResults(obj);
+    checkFix("numbers: '" + test[1] + "' with " + test[0].substr(test[0].rfind("find(")), got == test[2], got);
+    delete obj;
+  }
+  // replace keeps the period after a number
+  clearError();
+  obj = new TFScripal("matchEnd find( [@,@] ); loop");
+  obj->replace("Price is 5. Next is 7.", "X");
+  checkFix("replace keeps the period after a number", (obj->results.size() == 1) && (obj->results.text[0] == "Price is X. Next is X."),
+           obj->results.size() ? obj->results.text[0] : "");
+  delete obj;
+
   // ---- fixes in version 1.0.10 ----
 
   // C interface config functions: exported, index checked, list values converted to UTF-8

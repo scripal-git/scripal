@@ -71,7 +71,12 @@
 namespace Scripal {
   
 // library version
-const std::string VERSION  = "1.0.10";
+const std::string VERSION  = "1.0.11";
+// V_1.0.11
+// a decimal point without a digit after it is not part of the number: '5.' is 5, replace keeps the period
+// dotted sequences like versions and IP addresses ('1.2.3', '192.168.0.1') are no numbers (were 1.2, 192.168)
+// prefixes: '0x1F', '0o17', '0b101' are no decimal numbers (were 0); hex, oct and bin accept their own prefix
+// scientific notation: '1e5', '2.5E-3', '1.5e+10' are numbers (1e5 was 1), also as range bounds ([1e2,2e2])
 // V_1.0.10
 // case insensitive text ('~') with letters whose upper case has another byte length (U+00DF) matched wrong text
 // each() matches a partial sequence ('my', 'my cat' ...); POS_COUNT also for UTF-8 text and files, BOM not counted

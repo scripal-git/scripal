@@ -60,7 +60,7 @@ g++ -o scripalTest main.cpp.o -L/usr/lib/scripal -Wl,-rpath,/usr/lib/scripal -ls
 Running scripalTest should print something like:
 
 <pre>
-version: 1.0.10
+version: 1.0.11
 
 results: 1 , '235'  position: 6, 8
 </pre>

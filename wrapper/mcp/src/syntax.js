@@ -39,8 +39,11 @@ A pattern is a small program run left to right over the text. Statements end wit
 - int[@,-1]                @ as the start: no lower limit, here every negative integer
 - int[-200,200]            integers only
 - embedded[0,255]          digits anywhere, also inside words: A17, ID45ctx, #45, hgf-300-GHT (no decimal point)
-- hex[1,ff00] oct[..] bin[..]   number bases; combine: embedded hex[1,ff00] (finds 1F in 0x1F, not e in value;
-                           words of hex letters only, like cafe or bad, are valid hex numbers)
+- hex[1,ff00] oct[..] bin[..]   number bases (bounds in that base); hex finds 0x1F and 1F, bin 0b101;
+                           embedded hex[1,ff00] finds 1F in 0x1F, not e in value
+                           (words of hex letters only, like cafe or bad, are valid hex numbers)
+- numbers: 1,234.5 -3 .5 1e5 2.5E-3 are numbers; '5.' at a sentence end is 5;
+                           1.2.3 and 192.168.0.1 are no numbers (use embedded for their parts)
 - word letter digit char char[65,90] space blank(all whitespace) eol
 - bow eow bos eos bol bot eot   begin/end of word, sentence, line, text (positions only)
 - #name#                   text remembered with the name operator

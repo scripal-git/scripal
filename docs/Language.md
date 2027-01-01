@@ -128,7 +128,9 @@ if there are fewer matches -> reset, else the whole block counts as a match
 value or number ranges are written as [x, y], where @ = infinity as the end, example: [0, @]<br>
 @ as the start of a number range means no lower limit (negative infinity): [@,10] finds every number up to 10, also negative ones, int[@,-1] every negative integer; in counts like repeat[@,3] or findAt[@,5], @ as the start means 0<br>
 a sign belongs to the number: [0,10] does not find 5 in '-5' (only embedded numbers may ignore the sign), but a minus directly after a digit is a dash between two numbers: [0,10] finds 3 and 5 in '3-5'<br>
-thousands separators are only accepted in groups of three digits: '1,5' is 1 and 5, '1,234' is 1234 (see thousandsSep in the configuration)
+thousands separators are only accepted in groups of three digits: '1,5' is 1 and 5, '1,234' is 1234 (see thousandsSep in the configuration)<br>
+a decimal point without a digit after it ends the sentence and is not part of the number: 'Price is 5.' gives 5 (since version 1.0.11)<br>
+numbers may be written in scientific notation, the exponent directly after the digits: '1e5', '2.5E-3' and '1.5e+10' are numbers, also as range bounds: [1e2,2e2] (since version 1.0.11)
  
 many operands push the position pointer further
 
@@ -164,7 +166,8 @@ The number must not be directly preceded by a letter or a digit; numbers as in '
 Letters may follow the number, so numbers with units are found: '10am', '45kg' and '7.5kg' give 10, 45 and 7.5.
 To find numbers preceded by letters, as in 'A17', 'ID45ctx' or 'hgf-300-GHT', use the attribute embedded (digits only, no decimal point).
 This check only applies while searching: if the number directly follows text matched by the previous operand, that text belongs to the operand and is not checked. 'ATX-' int[103,206] finds 'ATX-103' and 'ATX' int[103,206] finds 'ATX103' (since version 1.0.7).
-For hexadecimal numbers like '0xff6a', use embedded hex.
+Versions and IP addresses with more than one decimal point, like '1.2.3' or '192.168.0.1', are no numbers; embedded finds their parts (since version 1.0.11).
+hex, oct and bin numbers may start with their prefix: hex finds '0x1F' (31), oct '0o17', bin '0b101'; a number with a prefix is no decimal number, [0,10] does not find 0 in '0x1F' (since version 1.0.11). embedded hex finds '1F' in '0x1F' as before.
 The decimal point in Scripal source is always '.', example: 0.355. The decimal point of the scanned text is set in the config and may be locale specific.    
 The range start must not be greater than the range end, [10,1] is a compile error. Use @ for an open end, example: [1900,@]   
 special attributes: int, hex, oct, bin, embedded

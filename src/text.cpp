@@ -337,12 +337,18 @@ bool numFloatToText(TFNum &aNum, std::string &aString, int aPrecision) {
 // return true if successfull
 // ****************************************************************************
 bool textToNum(const std::string &aString, TFNum &aNum, bool aAttrs[_SP_ATTR_END], char32_t aDecimalPoint, char32_t aThousandsSep) {
+  // the prefixes 0x (hex), 0o (oct) and 0b (bin) are not part of the digits
+  auto digits = [&aString](char aPrefix) {
+    if ((aString.size() > 2) && (aString[0] == '0') && ((aString[1] | 0x20) == aPrefix))
+      return(aString.substr(2));
+    return(aString);
+  };
   if (aAttrs[SP_ATTR_HEX]) {
-    return(textHexToNum(aString, aNum));
+    return(textHexToNum(digits('x'), aNum));
   } else if (aAttrs[SP_ATTR_OCT]) {
-    return(textOctToNum(aString, aNum));
+    return(textOctToNum(digits('o'), aNum));
   } else if (aAttrs[SP_ATTR_BIN]) {
-    return(textBinToNum(aString, aNum));
+    return(textBinToNum(digits('b'), aNum));
   } else {
     return(textTFNumToNum(aString, aNum, aDecimalPoint, aThousandsSep));
   }
@@ -1275,6 +1281,29 @@ std::size_t findWord(TFAccess &aText, std::size_t aIndex) {
 }
 
 // ***************************************************************************
+// number base of a prefix letter: 'x' 16, 'o' 8, 'b' 2, else 0
+// ***************************************************************************
+static int prefixBase(char32_t aLetter) {
+  switch (aLetter | 0x20) {
+    case 'x': return(16);
+    case 'o': return(8);
+    case 'b': return(2);
+  }
+  return(0);
+}
+
+// ***************************************************************************
+// is the code point an ASCII digit of the number base 16, 8 or 2?
+// ***************************************************************************
+static bool isBaseDigit(char32_t aCodePoint, int aBase) {
+  if (aBase == 16)
+    return(((aCodePoint >= '0') && (aCodePoint <= '9')) || (((aCodePoint | 0x20) >= 'a') && ((aCodePoint | 0x20) <= 'f')));
+  if (aBase == 8)
+    return((aCodePoint >= '0') && (aCodePoint <= '7'));
+  return((aCodePoint == '0') || (aCodePoint == '1'));
+}
+
+// ***************************************************************************
 // strict thousands grouping: do exactly 3 digits follow at aIndex (then no further digit)?
 // aText    - text media 
 // aIndex   - byte index of the first digit of the group
@@ -1329,6 +1358,7 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
   bool decimal = false;
   bool thousands = false;
   bool digit = false;
+  bool exponent = false;    // scientific notation: 'e' or 'E' was accepted
   int groupDigits = 0;      // digits in the current group (strict thousands grouping)
   bool grouped = false;     // a thousands separator was accepted
 
@@ -1389,6 +1419,38 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
   // result is one character back
   result = curPos;
 
+  // prefixes 0x (hex), 0o (oct) and 0b (bin), after an optional sign:
+  // - hex, oct and bin numbers may start with their own prefix ('0x1F' is 31)
+  // - '0x1F', '0o17' and '0b101' are no decimal numbers (not 0)
+  // embedded numbers are digits anywhere and ignore prefixes ('1F' in '0x1F' for embedded hex)
+  if (!aAttrs[SP_ATTR_EMBEDDED]) {
+    std::size_t zeroPos = index;
+    char32_t first = getCP(aText, zeroPos);
+    if (!aNoSign && ((first == cfg.posSign) || (first == cfg.negSign))) {
+      zeroPos = getNextCP(aText, zeroPos);
+      first = getCP(aText, zeroPos);
+    }
+    std::size_t prefixPos = (first == '0') ? getNextCP(aText, zeroPos) : nPos;
+    char32_t letter = (prefixPos != nPos) ? getCP(aText, prefixPos) : nPos;
+    int base = (letter != nPos) ? prefixBase(letter) : 0;
+    std::size_t digitPos = (base != 0) ? getNextCP(aText, prefixPos) : nPos;
+    char32_t digitCP = (digitPos != nPos) ? getCP(aText, digitPos) : nPos;
+    if ((base != 0) && (digitCP != nPos) && isBaseDigit(digitCP, base)) {
+      int attrBase = aAttrs[SP_ATTR_HEX] ? 16 : (aAttrs[SP_ATTR_OCT] ? 8 : (aAttrs[SP_ATTR_BIN] ? 2 : 10));
+      if (attrBase == base) {
+        // own prefix: the number starts with its first digit
+        if (zeroPos != index)
+          // no sign before a prefixed number
+          return(nPos);
+        result = prefixPos;
+        index = digitPos;
+      } else if ((attrBase == 10) || !((attrBase == 16) && (base == 2))) {
+        // a number with another base ('0b1' in hex is the hex number B1)
+        return(nPos);
+      }
+    }
+  }
+
   while (index < aText.size())  {
     bool advance = false;
     std::size_t len = getCP(aText, index, codePoint);
@@ -1433,8 +1495,20 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
         else   
           break;
         }  
-      // second decimal point?
-      if (decimal)
+      curPos = getNextCP(aText, index);
+      nextCodePoint = getCP(aText, curPos);
+      bool digitNext = (nextCodePoint != nPos) && isDigit(nextCodePoint, aAttrs);
+      if (exponent)
+        break;
+      if (decimal) {
+        // second decimal point with a digit after it: a version or an IP address ('1.2.3', '192.168.0.1')
+        // is no number; without a digit it ends the sentence
+        if (digitNext)
+          return(nPos);
+        break;
+      }
+      // a decimal point without a digit after it ends the sentence, it is not part of the number ('5.')
+      if (!digitNext)
         break;
       decimal = true;  
       thousands = false;
@@ -1457,7 +1531,7 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
       // strict grouping: 1 to 3 digits before the first separator, exactly 3 between separators,
       // exactly 3 digits after it, none after the decimal point; otherwise the number ends here
       // ('1,5' is 1 and 5, '150,5' is 150 and 5, '1,234,567' is one number)
-      if (decimal || (grouped ? (groupDigits != 3) : ((groupDigits < 1) || (groupDigits > 3))))
+      if (decimal || exponent || (grouped ? (groupDigits != 3) : ((groupDigits < 1) || (groupDigits > 3))))
         break;
       curPos = getNextCP(aText, index);
       if ((curPos == nPos) || !isThousandsGroup(aText, curPos, aAttrs))
@@ -1467,6 +1541,26 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
       grouped = true;
       groupDigits = 0;
       advance = true;  
+    } else if (((codePoint == 'e') || (codePoint == 'E')) && digit && !exponent && !aAttrs[SP_ATTR_EMBEDDED] &&
+               !aAttrs[SP_ATTR_HEX] && !aAttrs[SP_ATTR_OCT] && !aAttrs[SP_ATTR_BIN]) {
+      // scientific notation '1e5', '2.5E-3': a digit must follow, with or without a sign,
+      // else the 'e' is a letter after the number ('5em')
+      curPos = getNextCP(aText, index);
+      nextCodePoint = getCP(aText, curPos);
+      if ((nextCodePoint == cfg.posSign) || (nextCodePoint == cfg.negSign)) {
+        curPos = getNextCP(aText, curPos);
+        nextCodePoint = getCP(aText, curPos);
+      }
+      if ((nextCodePoint == nPos) || !isDigit(nextCodePoint, aAttrs))
+        break;
+      if (aAttrs[SP_ATTR_INT])
+        // '1e5' is not the integer 1
+        return(nPos);
+      exponent = true;
+      thousands = false;
+      // continue with the first digit of the exponent
+      result = getPrevCP(aText, curPos);
+      index = curPos;
     } else {
       // no digit or other character used in numbers
       if (index == aIndex)
