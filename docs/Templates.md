@@ -34,6 +34,25 @@ matchEnd find( <isodate> blank <time> ); loop
 matchEnd find( 'server ' <endpoint> ); loop
 ```
   finds `server 10.0.0.1:8080` in *server 10.0.0.1:8080, client 10.0.0.2:80*
+- a longer template may go over several lines, with comments:
+```
+< logEntry = {
+  // date, time, level and the client address
+  all( <isodate> blank <time> blank
+       any( 'ERROR' 'WARN' )        // only problems
+       blank 'from ' <ip> )
+} >
+matchEnd find( <logEntry> ); loop
+```
+  in the log
+```
+2026-01-15 10:30:00 INFO from 10.0.0.1
+2026-01-15 10:31:12 ERROR from 10.0.0.7
+2026-01-15 10:32:40 WARN from fe80::1
+2026-13-01 10:33:00 ERROR from 10.0.0.8
+```
+  it finds `2026-01-15 10:31:12 ERROR from 10.0.0.7` and `2026-01-15 10:32:40 WARN from fe80::1`: the first line is only INFO, the last one has no valid date (month 13).<br>
+  Comments and empty lines of the body are removed, and a line break inside ( ) or [ ] counts as a blank. That is why the parts are enclosed in all( ... ): a line break outside brackets ends a statement, as everywhere in a pattern. See [templates in the language reference](/docs/Language.md#templates).
 
 ## built-in templates
 
