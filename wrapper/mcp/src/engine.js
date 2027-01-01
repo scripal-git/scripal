@@ -464,6 +464,327 @@ function searchFiles({ pattern, similarTo, minSimilarity = 0.7, directory, exten
   });
 }
 
+// ---------------------------------------------------------------------------
+// file changes: replace, split, convert. The result is written to a temporary file next to the target,
+// the original is kept as <file>.bak (unless backup is false), then the temporary file replaces it.
+
+const BACKUP_RE = /\.bak\d*$/i;
+const TEMP_RE = /\.scripal-\d+-\d+\.tmp$/;
+
+// encodings by name: the library's names and common aliases
+const ENCODING_ALIASES = {
+  "utf-8": "utf8", "utf8": "utf8",
+  "utf-16le": "utf16l", "utf-16": "utf16l", "utf16le": "utf16l", "utf16l": "utf16l",
+  "utf-16be": "utf16b", "utf16be": "utf16b", "utf16b": "utf16b",
+  "utf-32le": "utf32l", "utf-32": "utf32l", "utf32le": "utf32l", "utf32l": "utf32l",
+  "utf-32be": "utf32b", "utf32be": "utf32b", "utf32b": "utf32b",
+  "ascii": "ascii", "us-ascii": "ascii",
+  "shift_jis": "cp932", "shift-jis": "cp932", "sjis": "cp932", "cp932": "cp932",
+  "gbk": "cp936", "gb2312": "cp936", "cp936": "cp936",
+  "euc-kr": "cp949", "ks_c_5601-1987": "cp949", "cp949": "cp949",
+  "big5": "cp950", "cp950": "cp950",
+  "latin1": "latin1", "iso-8859-1": "latin1", "latin2": "latin2", "iso-8859-2": "latin2",
+  "latin9": "latin9", "iso-8859-15": "latin9",
+};
+for (const n of ["874", "1250", "1251", "1252", "1253", "1254", "1255", "1256", "1257", "1258"]) {
+  ENCODING_ALIASES[`windows-${n}`] = `win${n}`;
+  ENCODING_ALIASES[`win${n}`] = `win${n}`;
+  ENCODING_ALIASES[`cp${n}`] = `win${n}`;
+}
+const BOMS = {
+  utf8: [0xef, 0xbb, 0xbf], utf16l: [0xff, 0xfe], utf16b: [0xfe, 0xff],
+  utf32l: [0xff, 0xfe, 0x00, 0x00], utf32b: [0x00, 0x00, 0xfe, 0xff],
+};
+// encoding names used by the read tools (matchFileWith) -> library names
+const DETECTED = { "utf-8": "utf8", "utf-16le": "utf16l", "utf-16be": "utf16b", "utf-32le": "utf32l",
+                   "utf-32be": "utf32b", "windows-1252": "win1252" };
+
+function encodingName(name) {
+  const n = ENCODING_ALIASES[String(name).trim().toLowerCase()];
+  if (!n) {
+    throw new InputError(`unknown encoding '${name}', use e.g. utf-8, utf-16le, utf-16be, utf-32le, utf-32be, ` +
+                         `windows-1250 ... windows-1258, iso-8859-1, iso-8859-2, iso-8859-15, shift_jis, gbk, euc-kr, big5, ascii`);
+  }
+  return n;
+}
+
+function encodingID(name) {
+  const id = init()[`ENC_${name.toUpperCase()}`];
+  if (typeof id !== "number") throw new InputError(`encoding '${name}' is not supported by this library`);
+  return id;
+}
+
+// encoding of a file as the read tools see it: a BOM, else UTF-8 if valid, else Windows-1252 -> library name
+function detectEncoding(abs, size) {
+  if (size > MAX_TEXT_BYTES) return "utf8";
+  const buf = fs.readFileSync(abs);
+  if (buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) return "utf8";
+  const bom = unicodeBOM(buf);
+  if (bom) return DETECTED[bom];
+  return notUTF8(buf) ? "win1252" : "utf8";
+}
+
+// the file to change: an existing regular file, symbolic links resolved
+function sourceFile(file) {
+  const { abs } = checkPath(file, "file");
+  const real = fs.realpathSync(abs);
+  return { abs: real, size: fs.statSync(real).size };
+}
+
+// a file to write: its folder must exist (and be inside SCRIPAL_MCP_ROOTS when set)
+function checkWritePath(p, overwrite) {
+  if (typeof p !== "string" || p.trim() === "") throw new InputError("out path is empty");
+  const abs = path.resolve(p);
+  checkPath(path.dirname(abs), "directory");
+  if (fs.existsSync(abs)) {
+    if (fs.statSync(abs).isDirectory()) throw new InputError(`'${abs}' is a directory`);
+    if (!overwrite) throw new InputError(`'${abs}' exists, set overwrite to replace it`);
+  }
+  return abs;
+}
+
+function tempPath(target) {
+  tempPath.count = (tempPath.count || 0) + 1;
+  return path.join(path.dirname(target), `.${path.basename(target)}.scripal-${process.pid}-${tempPath.count}.tmp`);
+}
+
+function backupPath(abs) {
+  let bak = abs + ".bak";
+  for (let i = 1; fs.existsSync(bak); i++) bak = `${abs}.bak${i}`;
+  return bak;
+}
+
+function removeQuietly(f) {
+  try { fs.unlinkSync(f); } catch { /* not there */ }
+}
+
+// write a file through fn(tmp), then put it in place: in place with a backup of the original, or to out
+function writeVia(abs, out, backup, fn) {
+  const target = out || abs;
+  const tmp = tempPath(target);
+  try {
+    fn(tmp);
+    let bak = null;
+    if (!out) {
+      // keep the original's permissions
+      try { fs.chmodSync(tmp, fs.statSync(abs).mode & 0o7777); } catch { /* e.g. not supported */ }
+      if (backup) {
+        bak = backupPath(abs);
+        fs.copyFileSync(abs, bak, fs.constants.COPYFILE_EXCL);
+      }
+    }
+    fs.renameSync(tmp, target);
+    return { written: target, backup: bak };
+  } finally {
+    removeQuietly(tmp);
+  }
+}
+
+function libraryCall(fn) {
+  const lib = init();
+  lib.clearErr();
+  let ok;
+  try {
+    ok = fn();
+  } catch (e) {
+    lib.clearErr();
+    throw new InputError((e && e.message ? e.message : String(e)).trim());
+  }
+  const err = lib.getErrMsg();
+  lib.clearErr();
+  if (err) throw new InputError(err);
+  return ok;
+}
+
+// the changes a replacement makes: matches with line, column, old and new text
+function previewReplace(obj, abs, size, replacement, maxResults) {
+  const m = matchFileWith(obj, abs, size);
+  const res = collect(obj, { lineMap: m.lineMap(), maxResults, withRating: false, withLineText: true });
+  const changes = res.results.map((r) => {
+    const c = { old: r.text, new: replacement };
+    if (r.line !== undefined) { c.line = r.line; c.column = r.column; c.line_text = r.line_text; }
+    return c;
+  });
+  return { total: res.total, changes };
+}
+
+// can a file in this encoding hold the text? (a round trip through the library; true if it can't tell)
+function representable(text, enc, dir) {
+  const lib = init();
+  if (enc.startsWith("utf") || text === "" || typeof lib.hasFileConvert !== "function" || !lib.hasFileConvert()) return true;
+  const base = path.join(dir, "replacement");
+  const a = tempPath(base), b = tempPath(base), c = tempPath(base);
+  try {
+    fs.writeFileSync(a, text, "utf8");
+    libraryCall(() => lib.fileConvert(a, b, encodingID("utf8"), encodingID(enc)));
+    libraryCall(() => lib.fileConvert(b, c, encodingID(enc), encodingID("utf8")));
+    return fs.readFileSync(c, "utf8") === text;
+  } catch {
+    return true;
+  } finally {
+    removeQuietly(a);
+    removeQuietly(b);
+    removeQuietly(c);
+  }
+}
+
+function replaceOne(obj, abs, size, { replacement, out, backup, dryRun, maxResults }) {
+  const enc = detectEncoding(abs, size);
+  if (!representable(replacement, enc, path.dirname(out || abs))) {
+    throw new InputError(`the replacement has characters that '${abs}' (${enc}) can't hold, nothing written; ` +
+                         `convert the file first, e.g. with scripal_convert_file to utf-8`);
+  }
+  const { total, changes } = previewReplace(obj, abs, size, replacement, maxResults);
+  const result = { file: abs, encoding: enc, replacements: total, changes };
+  if (dryRun || total === 0) return { ...result, written: null, backup: null };
+  const w = writeVia(abs, out, backup, (tmp) => {
+    if (!libraryCall(() => obj.replaceFile(abs, tmp, replacement, encodingID(enc)))) {
+      throw new InputError(`could not replace in '${abs}'`);
+    }
+  });
+  return { ...result, ...w };
+}
+
+function replaceFile({ pattern, file, replacement, out, overwrite = false, backup = true, dryRun = false, maxResults = 20 }) {
+  const { abs, size } = sourceFile(file);
+  const outAbs = out ? checkWritePath(out, overwrite) : null;
+  if (outAbs === abs) throw new InputError("out is the file itself, leave out empty to change the file in place");
+  return withObject("source", pattern, 0, (obj) =>
+    replaceOne(obj, abs, size, { replacement, out: outAbs, backup, dryRun, maxResults }));
+}
+
+function replaceFiles({ pattern, replacement, directory, extensions, recursive = true, backup = true, dryRun = false,
+                        maxFiles = 2000, maxFileBytes = 10 * 1024 * 1024, maxResults = 50 }) {
+  const { abs } = checkPath(directory, "directory");
+  const lib = init();
+  return withObject("source", pattern, 0, (obj) => {
+    const files = [], errors = [];
+    let scanned = 0, skipped = 0, total = 0, shown = 0, truncatedScan = false;
+    for (const f of walk(abs, recursive, parseExtensions(extensions))) {
+      // never change backups or temporary files of an earlier run
+      if (BACKUP_RE.test(f) || TEMP_RE.test(f)) continue;
+      if (scanned >= maxFiles) { truncatedScan = true; break; }
+      let st;
+      try { st = fs.lstatSync(f); } catch { skipped++; continue; }
+      if (!st.isFile() || st.size > maxFileBytes || isProbablyBinary(f)) { skipped++; continue; }
+      scanned++;
+      try {
+        lib.clearErr();
+        const r = replaceOne(obj, f, st.size, { replacement, out: null, backup, dryRun,
+                                                maxResults: Math.max(0, maxResults - shown) });
+        if (r.replacements === 0) continue;
+        total += r.replacements;
+        shown += r.changes.length;
+        files.push(r);
+      } catch (e) {
+        lib.clearErr();
+        errors.push({ file: f, error: e && e.message ? e.message : String(e) });
+      }
+    }
+    lib.clearLogBuf();
+    return {
+      dry_run: dryRun,
+      files_scanned: scanned,
+      files_skipped: skipped,
+      scan_truncated: truncatedScan,
+      files_changed: dryRun ? 0 : files.length,
+      files_with_matches: files.length,
+      total_replacements: total,
+      files,
+      errors,
+    };
+  });
+}
+
+function splitFile({ pattern, file, out, overwrite = false, backup = true, dryRun = false, maxResults = 20 }) {
+  const { abs, size } = sourceFile(file);
+  const outAbs = out ? checkWritePath(out, overwrite) : null;
+  if (outAbs === abs) throw new InputError("out is the file itself, leave out empty to change the file in place");
+  const enc = detectEncoding(abs, size);
+  return withObject("source", pattern, 0, (obj) => {
+    const m = matchFileWith(obj, abs, size);
+    const separators = obj.results.text.length;
+    const result = { file: abs, encoding: enc, separators };
+    if (size <= MAX_TEXT_BYTES) {
+      // the parts, as the file will hold them one per line
+      const buf = fs.readFileSync(abs);
+      const text = m.encoding && m.encoding !== "utf-8" ? (m.encoding === "windows-1252" ? decodeWindows1252(buf)
+                   : decodeUnicode(buf, m.encoding)) : buf.toString("utf8").replace(/^\ufeff/, "");
+      obj.split(text);
+      result.parts = obj.results.text.length;
+      result.preview = obj.results.text.slice(0, maxResults);
+    }
+    if (dryRun || separators === 0) return { ...result, written: null, backup: null };
+    const w = writeVia(abs, outAbs, backup, (tmp) => {
+      if (!libraryCall(() => obj.splitFile(abs, tmp, encodingID(enc)))) {
+        throw new InputError(`could not split '${abs}'`);
+      }
+    });
+    return { ...result, ...w };
+  });
+}
+
+function convertFile({ file, toEncoding, fromEncoding, out, overwrite = false, backup = true, bom, allowLoss = false,
+                       dryRun = false }) {
+  const lib = init();
+  if (typeof lib.hasFileConvert !== "function" || !lib.hasFileConvert()) {
+    throw new InputError(`converting files needs a newer Scripal library: this one (${version()}) has no fileConvert`);
+  }
+  const { abs, size } = sourceFile(file);
+  if (size > MAX_TEXT_BYTES) throw new InputError(`'${abs}' is larger than ${MAX_TEXT_BYTES} bytes`);
+  const outAbs = out ? checkWritePath(out, overwrite) : null;
+  if (outAbs === abs) throw new InputError("out is the file itself, leave out empty to change the file in place");
+  const from = fromEncoding ? encodingName(fromEncoding) : detectEncoding(abs, size);
+  const to = encodingName(toEncoding);
+  // a BOM for UTF-16/32 by default: without one the encoding can't be detected when the file is read again
+  const withBom = bom === undefined ? to.startsWith("utf16") || to.startsWith("utf32") : !!bom;
+
+  const work = outAbs || abs;
+  const tmpA = tempPath(work), tmpB = tempPath(work), tmpC = tempPath(work);
+  try {
+    // the text as UTF-8 without BOM, the converted bytes, and these bytes read back
+    const convert = (i, o, ei, eo) => {
+      if (!libraryCall(() => lib.fileConvert(i, o, encodingID(ei), encodingID(eo)))) {
+        throw new InputError(`could not convert '${abs}'`);
+      }
+    };
+    convert(abs, tmpA, from, "utf8");
+    let utf8 = fs.readFileSync(tmpA);
+    if (utf8.length >= 3 && utf8[0] === 0xef && utf8[1] === 0xbb && utf8[2] === 0xbf) {
+      utf8 = utf8.subarray(3);
+      fs.writeFileSync(tmpA, utf8);
+    }
+    convert(tmpA, tmpB, "utf8", to);
+    convert(tmpB, tmpC, to, "utf8");
+    const back = fs.readFileSync(tmpC);
+    const lossless = back.equals(utf8);
+    const result = { file: abs, from, to, bom: withBom, lossless };
+    if (!lossless) {
+      // first character that does not survive the conversion
+      const a = utf8.toString("utf8"), b = back.toString("utf8");
+      let i = 0;
+      while (i < a.length && a[i] === b[i]) i++;
+      const before = a.slice(0, i);
+      result.first_loss = { line: before.split("\n").length, column: before.length - before.lastIndexOf("\n"),
+                            character: String.fromCodePoint(a.codePointAt(i)) };
+    }
+    if (dryRun) return { ...result, written: null, backup: null };
+    if (!lossless && !allowLoss) {
+      throw new InputError(`'${abs}' has characters that ${to} can't hold (first: '${result.first_loss.character}' ` +
+                           `in line ${result.first_loss.line}), nothing written; set allow_loss to convert anyway`);
+    }
+    const bytes = fs.readFileSync(tmpB);
+    const w = writeVia(abs, outAbs, backup, (tmp) => {
+      fs.writeFileSync(tmp, withBom && BOMS[to] ? Buffer.concat([Buffer.from(BOMS[to]), bytes]) : bytes);
+    });
+    return { ...result, ...w };
+  } finally {
+    removeQuietly(tmpA);
+    removeQuietly(tmpB);
+    removeQuietly(tmpC);
+  }
+}
+
 // a finite JS number as decimal digits without exponent: 1e21 -> "1000000000000000000000", 1e-7 -> "0.0000001"
 function plainNumber(v) {
   if (!Number.isFinite(v)) throw new InputError(`'${v}' is not a valid number`);
@@ -542,6 +863,10 @@ module.exports = {
   replace,
   split,
   searchFiles,
+  replaceFile,
+  replaceFiles,
+  splitFile,
+  convertFile,
   numberPattern,
   PatternError,
   InputError,

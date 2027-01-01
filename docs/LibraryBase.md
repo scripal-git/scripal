@@ -53,6 +53,10 @@ aEncoding is the character encoding to use, ENC_DEFAULT for the default of the l
 * set the encoding of the strings passed to and returned by the library<br>
 **setEncoding(int aEncoding)**
 
+* convert a file to another encoding (since version 1.0.12, C and JavaScript)<br>
+  aEncodingIn ENC_DEFAULT reads the encoding from the BOM or takes the config's encoding; no BOM is written; aFileOut must differ from aFileIn<br>
+**bool fileConvert(string aFileIn, string aFileOut, int aEncodingIn, int aEncodingOut)**
+
 ## Scripal object TFScripal
 
 A Scripal object is based on the class TFScripal, the constructors are  

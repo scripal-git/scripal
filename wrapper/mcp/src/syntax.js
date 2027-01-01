@@ -11,7 +11,9 @@ Use it whenever you need exact answers about text instead of eyeballing it: numb
 Quick start: scripal_find_numbers needs no syntax. For anything else write a pattern for scripal_match, e.g.
   matchEnd find( int[380,1400] ); loop          -> every integer from 380 to 1400
   matchEnd find( 'ATX-' int[103,206] ); loop    -> IDs ATX-103 .. ATX-206
-If a pattern fails to compile, read the error (it marks the position with ->>>), or call scripal_check_pattern / scripal_syntax_guide.`;
+If a pattern fails to compile, read the error (it marks the position with ->>>), or call scripal_check_pattern / scripal_syntax_guide.
+To change files use scripal_replace_file, scripal_replace_files, scripal_split_file or scripal_convert_file: they keep a .bak backup;
+run them with dry_run=true first and show the user what will change.`;
 
 const SYNTAX_GUIDE = `# Scripal pattern syntax (cheat sheet)
 

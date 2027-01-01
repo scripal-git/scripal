@@ -422,6 +422,32 @@ bool splitFile(int aObjID, const char* aFileIn, int aFileInLen, const char* aFil
 } 
 
 // ****************************************************************************
+// convert a file to another encoding
+// aFileIn,aFileInLen    - source file 
+// aFileOut,aFileOutLen  - output file (must differ from the source file)
+// aFileEncodingIn       - encoding of the source file, ENC_DEFAULT: from its BOM or the config's encoding
+// aFileEncodingOut      - encoding of the output file (no BOM is written)
+// return - true on success
+// ****************************************************************************
+bool fileConvert(const char* aFileIn, int aFileInLen, const char* aFileOut, int aFileOutLen, int aFileEncodingIn, int aFileEncodingOut) {
+  std::string utf8FileIn, utf8FileOut;
+  
+  try {
+    utf8FileIn  = encToUtf8(std::string_view(aFileIn, aFileInLen), encoding);
+    utf8FileOut = encToUtf8(std::string_view(aFileOut, aFileOutLen), encoding);
+    if (trimText(lowerText(utf8FileIn)) == trimText(lowerText(utf8FileOut))) {
+      // opening the output file would empty the source file
+      setError(ERR_FILE + ", in- and out file must differ"); 
+      return(false);
+    }
+    return(Scripal::fileConvert(utf8FileIn, utf8FileOut, aFileEncodingIn, aFileEncodingOut));
+  } catch(const std::exception &aExc) {
+    setError(ERR_SYSTEM + ", file conversion, error: " + aExc.what());
+    return(false);
+  }
+} 
+
+// ****************************************************************************
 // search in files, the results are stored in the object
 // aObjID                          - Scripal object ID
 // aPath, aPathLen                 - path to search    

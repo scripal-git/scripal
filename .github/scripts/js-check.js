@@ -77,6 +77,31 @@ check("config and templates as JSON", () => {
   assert.ok(JSON.parse(scripal.templates.toJSON()));
 });
 
+check("replaceFile, splitFile and fileConvert keep the file's encoding", () => {
+  const os = require("os");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "scripal-js-"));
+  try {
+    const src = path.join(dir, "in.txt");
+    // UTF-16LE with BOM
+    fs.writeFileSync(src, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("Größe 12, 7\n", "utf16le")]));
+    const obj = new scripal.TFScripal("source", "matchEnd find( int[1,99] ); loop", 0);
+    try {
+      assert.equal(obj.replaceFile(src, path.join(dir, "rep.txt"), "#", scripal.ENC_UTF16L), true);
+      assert.equal(fs.readFileSync(path.join(dir, "rep.txt")).subarray(2).toString("utf16le"), "Größe #, #\n");
+      assert.equal(obj.splitFile(src, path.join(dir, "split.txt"), scripal.ENC_UTF16L), true);
+    } finally {
+      obj.__del__();
+    }
+    // UTF-16LE -> Windows-1252, the BOM is not written
+    assert.equal(scripal.fileConvert(src, path.join(dir, "w.txt"), scripal.ENC_UTF16L, scripal.ENC_WIN1252), true);
+    assert.deepEqual([...fs.readFileSync(path.join(dir, "w.txt"))], [...Buffer.from("Gr\xf6\xdfe 12, 7\n", "latin1")]);
+    assert.throws(() => scripal.fileConvert(src, src, scripal.ENC_UTF16L, scripal.ENC_UTF8), /must differ/);
+    scripal.clearErr();
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 check("no memory growth over repeated calls with many hits", () => {
   // the old ffi-napi wrapper grew by over 100 MB per call here; the allocator warms up in the first calls
   let text = "";

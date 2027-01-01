@@ -20,6 +20,8 @@ const { SHORT_INSTRUCTIONS, SYNTAX_GUIDE } = require("./syntax");
 const pkg = require("../package.json");
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+// tools that change files: clients ask the user before each call
+const WRITES = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false };
 
 // ---------------------------------------------------------------------------
 // helpers
@@ -60,6 +62,14 @@ function oneSource({ text, file }) {
 const textOrFile = {
   text: z.string().optional().describe("Text to scan. Give either text or file."),
   file: z.string().optional().describe("Path of a file to scan (UTF-8, UTF-16/32 with BOM, or legacy encodings). Give either text or file."),
+};
+
+// options of the tools that change files
+const writeOptions = {
+  out: z.string().optional().describe("Write the result to this file instead of changing the file in place. Its folder must exist."),
+  overwrite: z.boolean().optional().describe("With out: replace an existing file (default false)."),
+  backup: z.boolean().optional().describe("In place: keep the original as <file>.bak, or .bak1, .bak2 ... if that exists (default true)."),
+  dry_run: z.boolean().optional().describe("Only report what would change, write nothing (default false). Use it first on important files."),
 };
 
 const maxResults = (def) =>
@@ -179,7 +189,7 @@ function createServer() {
     description:
       "Replace every match of a Scripal pattern in a text with a replacement string and return the new text. " +
       "Example: pattern \"matchEnd find( int[1000,9999] ); loop\" with replacement \"####\" masks all 4-digit numbers 1000-9999. " +
-      "Does not write files.",
+      "Does not write files: use scripal_replace_file or scripal_replace_files for that.",
     inputSchema: {
       pattern: z.string().min(1).describe("Scripal source that selects what to replace."),
       text: z.string().describe("The text to change."),
@@ -234,6 +244,94 @@ function createServer() {
       maxResults: a.max_results ?? 200,
     });
   }));
+
+  server.registerTool("scripal_replace_file", {
+    title: "Replace matches in a file",
+    description:
+      "Replace every match of a Scripal pattern in a file and write the file. The file keeps its encoding " +
+      "(UTF-8, UTF-16/32 with BOM, Windows-1252) and everything outside the matches byte for byte. " +
+      "By default the file is changed in place and the original kept as <file>.bak; with out the result goes to " +
+      "a new file. Returns the number of replacements and the first changes with line and column. " +
+      "Set dry_run=true to see the changes without writing. Example: pattern \"matchEnd find( 'ATX-' int[100,199] ); loop\", " +
+      "replacement \"ATX-OLD\".",
+    inputSchema: {
+      pattern: z.string().min(1).describe("Scripal source that selects what to replace."),
+      file: z.string().min(1).describe("Path of the file to change."),
+      replacement: z.string().describe("Replacement for every match."),
+      ...writeOptions,
+      max_results: maxResults(20),
+    },
+    annotations: { title: "Replace matches in a file", ...WRITES },
+  }, handle((a) => engine.replaceFile({
+    pattern: a.pattern, file: a.file, replacement: a.replacement, out: a.out, overwrite: a.overwrite ?? false,
+    backup: a.backup ?? true, dryRun: a.dry_run ?? false, maxResults: a.max_results ?? 20,
+  })));
+
+  server.registerTool("scripal_replace_files", {
+    title: "Replace matches in many files",
+    description:
+      "Replace every match of a Scripal pattern in all text files of a directory (recursively by default) and " +
+      "write the changed files in place, each original kept as <file>.bak. Skips binary files, .git, node_modules " +
+      "and backups of earlier runs. Returns each changed file with its number of replacements and the first changes. " +
+      "Run it with dry_run=true first to see which files would change.",
+    inputSchema: {
+      pattern: z.string().min(1).describe("Scripal source that selects what to replace."),
+      replacement: z.string().describe("Replacement for every match."),
+      directory: z.string().min(1).describe("Directory to change files in."),
+      extensions: z.string().optional().describe("Comma-separated file extensions to include, e.g. \"txt,md,csv\". Default: all files."),
+      recursive: z.boolean().optional().describe("Include subdirectories (default true)."),
+      backup: writeOptions.backup,
+      dry_run: writeOptions.dry_run,
+      max_files: z.number().int().min(1).max(100000).optional().describe("Stop after scanning this many files (default 2000)."),
+      max_results: maxResults(50),
+    },
+    annotations: { title: "Replace matches in many files", ...WRITES },
+  }, handle((a) => engine.replaceFiles({
+    pattern: a.pattern, replacement: a.replacement, directory: a.directory, extensions: a.extensions,
+    recursive: a.recursive ?? true, backup: a.backup ?? true, dryRun: a.dry_run ?? false,
+    maxFiles: a.max_files ?? 2000, maxResults: a.max_results ?? 50,
+  })));
+
+  server.registerTool("scripal_split_file", {
+    title: "Split a file",
+    description:
+      "Split a file at every match of a Scripal pattern and write the parts one per line; the separators are " +
+      "removed. In place by default (original kept as <file>.bak), or to out. The file keeps its encoding. " +
+      "Returns the number of separators and parts and the first parts. Example: pattern " +
+      "\"match find( any( ',' ';' ) ); ifMatch end; loop\" puts every comma- or semicolon-separated value on its own line.",
+    inputSchema: {
+      pattern: z.string().min(1).describe("Scripal source that matches the separators."),
+      file: z.string().min(1).describe("Path of the file to split."),
+      ...writeOptions,
+      max_results: maxResults(20),
+    },
+    annotations: { title: "Split a file", ...WRITES },
+  }, handle((a) => engine.splitFile({
+    pattern: a.pattern, file: a.file, out: a.out, overwrite: a.overwrite ?? false,
+    backup: a.backup ?? true, dryRun: a.dry_run ?? false, maxResults: a.max_results ?? 20,
+  })));
+
+  server.registerTool("scripal_convert_file", {
+    title: "Convert a file's encoding",
+    description:
+      "Convert a file to another character encoding, e.g. Windows-1252 or Shift_JIS to UTF-8. The source encoding is " +
+      "detected (BOM, else UTF-8 if valid, else Windows-1252) unless from_encoding is given. Checks that no character " +
+      "is lost and refuses a lossy conversion unless allow_loss=true; dry_run=true only reports it. In place by default " +
+      "(original kept as <file>.bak), or to out. UTF-16/32 files get a BOM unless bom=false.",
+    inputSchema: {
+      file: z.string().min(1).describe("Path of the file to convert."),
+      to_encoding: z.string().min(1).describe("Target encoding: utf-8, utf-16le, utf-16be, utf-32le, utf-32be, windows-1250 ... windows-1258, " +
+        "iso-8859-1, iso-8859-2, iso-8859-15, shift_jis, gbk, euc-kr, big5, ascii."),
+      from_encoding: z.string().optional().describe("Encoding of the file, if detection is not enough (e.g. iso-8859-2 or shift_jis)."),
+      bom: z.boolean().optional().describe("Write a byte order mark (default: yes for UTF-16/32, no for UTF-8 and the others)."),
+      allow_loss: z.boolean().optional().describe("Convert even if characters can't be represented in the target encoding (default false)."),
+      ...writeOptions,
+    },
+    annotations: { title: "Convert a file's encoding", ...WRITES },
+  }, handle((a) => engine.convertFile({
+    file: a.file, toEncoding: a.to_encoding, fromEncoding: a.from_encoding, bom: a.bom, allowLoss: a.allow_loss ?? false,
+    out: a.out, overwrite: a.overwrite ?? false, backup: a.backup ?? true, dryRun: a.dry_run ?? false,
+  })));
 
   server.registerTool("scripal_check_pattern", {
     title: "Check a pattern",

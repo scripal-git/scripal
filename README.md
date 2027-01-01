@@ -74,7 +74,7 @@ see [templates](/docs/Templates.md)
 
 ### Use with AI agents (MCP)
 
-Scripal is available as an [MCP server](wrapper/mcp/README.md), so AI tools can find numbers in ranges, match patterns and fuzzy-search text exactly, without guessing or writing regex.
+Scripal is available as an [MCP server](wrapper/mcp/README.md), so AI tools can find numbers in ranges, match patterns and fuzzy-search text exactly, without guessing or writing regex. With your approval for each call, they can also replace in files, split files and convert file encodings, with a backup of every changed file.
 
 It works with every AI client that runs local MCP servers: Claude Code, Claude Desktop, Cursor, VS Code (GitHub Copilot), Windsurf, Gemini CLI, OpenAI Codex CLI, Cline, Zed and others. For example in Claude Code:
 

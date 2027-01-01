@@ -16,6 +16,7 @@ With this server, an agent can answer questions like these exactly, with line an
 > *"Which log lines have a response time over 800 ms?"*
 > *"Find all misspellings of 'acknowledgement' in the docs folder."*
 > *"How similar are these two contract versions?"*
+> *"Renumber the IDs ATX-100 … ATX-199 to ATX-OLD in all .csv files, keep backups."*
 
 ## Install
 
@@ -120,6 +121,8 @@ Web-based assistants like ChatGPT only connect to remote MCP servers over HTTP. 
    | "Find misspellings of 'acknowledgement' in the docs folder." | `scripal_search_files` (fuzzy) |
    | "How similar are `contract_v1.txt` and `contract_v2.txt`?" | `scripal_compare` |
    | "Mask every 4-digit number in this text." | `scripal_replace` |
+   | "Replace the IDs ATX-100 … ATX-199 in `data/` by ATX-OLD, show me a dry run first." | `scripal_replace_files` |
+   | "Convert `legacy.txt` from Windows-1252 to UTF-8." | `scripal_convert_file` |
 
    If the AI answers from its own reading instead of using the tools, add **"use scripal"** to your request.
 
@@ -139,7 +142,25 @@ Web-based assistants like ChatGPT only connect to remote MCP servers over HTTP. 
 | `scripal_check_pattern` | Validate a pattern (error and position if invalid) and optionally run it on a sample with a step-by-step trace. |
 | `scripal_syntax_guide` | Syntax cheat sheet with verified examples (also available as resource `scripal://syntax`). |
 
-All tools are read-only; none of them changes files.
+These tools change files:
+
+| Tool | What it does |
+|---|---|
+| `scripal_replace_file` | Replace every match in a file and write it. |
+| `scripal_replace_files` | Replace every match in all text files of a directory tree. Skips binary files, `.git`, `node_modules` and backups. |
+| `scripal_split_file` | Split a file at every match and write the parts one per line. |
+| `scripal_convert_file` | Convert a file to another encoding (UTF-8, UTF-16/32, Windows-1250 … 1258, ISO-8859-1/2/15, Shift_JIS, GBK, EUC-KR, Big5, ASCII). |
+
+### Changing files
+
+The four tools above are marked as changing files (`readOnlyHint: false`, `destructiveHint: true`), so your AI client asks you before each call, unless you have allowed the tool permanently. Read the call before you approve it: it names the file or directory and the pattern.
+
+- **Backups:** a file is changed in place, and the original is kept as `file.bak` (`file.bak1`, `file.bak2` … if that exists). Set `backup: false` to skip it, or `out` to write the result to a new file instead (an existing `out` is only replaced with `overwrite: true`).
+- **Preview:** `dry_run: true` shows what would change (replacements with line and column, the parts of a split, whether a conversion loses characters) and writes nothing. Ask the AI for a dry run first on important files.
+- **Encodings:** a file keeps its encoding (UTF-8, UTF-16/32 with BOM, Windows-1252) and every byte outside the matches. A replacement that the file's encoding can't hold is refused. `scripal_convert_file` refuses a conversion that would lose characters unless `allow_loss: true` is set, and writes a BOM for UTF-16/32 unless `bom: false`.
+- **Safe writing:** the result is written to a temporary file next to the target and then renamed over it, so an error never leaves a half-written file.
+- **Where:** with `SCRIPAL_MCP_ROOTS` set, files can only be read and written inside those folders. Without it, the server can change any file your user account can.
+- `scripal_convert_file` needs a Scripal library with `fileConvert` (1.0.12 or newer); with an older library it reports that and changes nothing.
 
 ### Example
 
@@ -177,7 +198,7 @@ Environment variables, all optional:
 
 | Variable | Purpose |
 |---|---|
-| `SCRIPAL_MCP_ROOTS` | Restrict file and directory access to these folders, separated by `:` (Linux) or `;` (Windows). Recommended when the server is used by untrusted prompts. |
+| `SCRIPAL_MCP_ROOTS` | Restrict file and directory access, reading and writing, to these folders, separated by `:` (Linux) or `;` (Windows). Recommended when the server is used by untrusted prompts. |
 | `SCRIPAL_LIB` | Path to `libscripal.so` (Linux) or to the folder containing `scripal.dll` (Windows), to use your own build. |
 | `SCRIPAL_CONFIG` | Path to a Scripal config file, e.g. for locale-specific decimal points. By default the standard config location is used. |
 

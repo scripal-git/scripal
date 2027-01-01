@@ -52,10 +52,16 @@ async function main() {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
     assert.deepEqual(names, [
-      "scripal_check_pattern", "scripal_compare", "scripal_find_numbers", "scripal_find_similar",
-      "scripal_match", "scripal_replace", "scripal_search_files", "scripal_split", "scripal_syntax_guide",
+      "scripal_check_pattern", "scripal_compare", "scripal_convert_file", "scripal_find_numbers", "scripal_find_similar",
+      "scripal_match", "scripal_replace", "scripal_replace_file", "scripal_replace_files", "scripal_search_files",
+      "scripal_split", "scripal_split_file", "scripal_syntax_guide",
     ]);
-    assert.ok(tools.every((t) => t.annotations && t.annotations.readOnlyHint));
+    const writes = ["scripal_convert_file", "scripal_replace_file", "scripal_replace_files", "scripal_split_file"];
+    for (const t of tools) {
+      const w = writes.includes(t.name);
+      assert.equal(t.annotations.readOnlyHint, !w, t.name);
+      assert.equal(t.annotations.destructiveHint, w, t.name);
+    }
     assert.match(client.getInstructions(), /matchEnd find/);
   });
 
@@ -324,7 +330,185 @@ async function main() {
     });
   }
 
+  // ---------------------------------------------------------------------------
+  // tools that change files
+  const wDir = fs.mkdtempSync(path.join(os.tmpdir(), "scripal-mcp-write-"));
+  const wf = (name, data) => { const f = path.join(wDir, name); fs.writeFileSync(f, data); return f; };
+  const utf16 = (str) => Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(str, "utf16le")]);
+
+  await check("replace_file: dry run writes nothing", async () => {
+    const f = wf("dry.txt", "ATX-103 ATX-999\nATX-150\n");
+    const r = await call("scripal_replace_file", { pattern: "matchEnd find( 'ATX-' int[100,199] ); loop", file: f, replacement: "ATX-OLD", dry_run: true });
+    assert.ok(!r.error, r.text);
+    assert.equal(r.data.replacements, 2);
+    assert.deepEqual(r.data.changes.map((c) => [c.line, c.column, c.old, c.new]), [[1, 1, "ATX-103", "ATX-OLD"], [2, 1, "ATX-150", "ATX-OLD"]]);
+    assert.equal(r.data.written, null);
+    assert.equal(fs.readFileSync(f, "utf8"), "ATX-103 ATX-999\nATX-150\n");
+    assert.ok(!fs.existsSync(f + ".bak"));
+  });
+
+  await check("replace_file: in place with .bak, then .bak1", async () => {
+    const f = wf("inplace.txt", "Price 12 and 250\n");
+    const args = { pattern: "matchEnd find( int[1,99] ); loop", file: f, replacement: "#" };
+    let r = await call("scripal_replace_file", args);
+    assert.ok(!r.error, r.text);
+    assert.equal(r.data.replacements, 1);
+    assert.equal(fs.readFileSync(f, "utf8"), "Price # and 250\n");
+    assert.equal(r.data.backup, f + ".bak");
+    assert.equal(fs.readFileSync(f + ".bak", "utf8"), "Price 12 and 250\n");
+    fs.writeFileSync(f, "Price 5\n");
+    r = await call("scripal_replace_file", args);
+    assert.equal(r.data.backup, f + ".bak1");
+    assert.equal(fs.readFileSync(f + ".bak", "utf8"), "Price 12 and 250\n");
+  });
+
+  await check("replace_file: UTF-16 and Windows-1252 keep their encoding", async () => {
+    const f16 = wf("u16.txt", utf16("Maß 12\r\nGröße 7\r\n"));
+    let r = await call("scripal_replace_file", { pattern: "matchEnd find( int[1,99] ); loop", file: f16, replacement: "№", backup: false });
+    assert.ok(!r.error, r.text);
+    assert.equal(r.data.encoding, "utf16l");
+    assert.deepEqual(fs.readFileSync(f16), utf16("Maß №\r\nGröße №\r\n"));
+    assert.ok(!fs.existsSync(f16 + ".bak"));
+    const fw = wf("w1252.txt", Buffer.from("Maß 12 Größe\n", "latin1"));
+    r = await call("scripal_replace_file", { pattern: "matchEnd find( 'Größe' ); loop", file: fw, replacement: "Höhe", backup: false });
+    assert.ok(!r.error, r.text);
+    assert.equal(r.data.encoding, "win1252");
+    assert.deepEqual(fs.readFileSync(fw), Buffer.from("Maß 12 Höhe\n", "latin1"));
+    r = await call("scripal_replace_file", { pattern: "matchEnd find( int[1,99] ); loop", file: fw, replacement: "№" });
+    assert.ok(r.error && /can't hold/.test(r.text), r.text);
+    assert.deepEqual(fs.readFileSync(fw), Buffer.from("Maß 12 Höhe\n", "latin1"));
+  });
+
+  await check("replace_file: out, overwrite, no matches", async () => {
+    const f = wf("src.txt", "a 1 b 2\n");
+    const out = path.join(wDir, "out.txt");
+    let r = await call("scripal_replace_file", { pattern: "matchEnd find( int[1,9] ); loop", file: f, replacement: "N", out });
+    assert.ok(!r.error, r.text);
+    assert.equal(fs.readFileSync(out, "utf8"), "a N b N\n");
+    assert.equal(fs.readFileSync(f, "utf8"), "a 1 b 2\n");
+    r = await call("scripal_replace_file", { pattern: "matchEnd find( int[1,9] ); loop", file: f, replacement: "M", out });
+    assert.ok(r.error && /exists/.test(r.text), r.text);
+    r = await call("scripal_replace_file", { pattern: "matchEnd find( int[1,9] ); loop", file: f, replacement: "M", out, overwrite: true });
+    assert.equal(fs.readFileSync(out, "utf8"), "a M b M\n");
+    r = await call("scripal_replace_file", { pattern: "matchEnd find( int[100,200] ); loop", file: f, replacement: "X" });
+    assert.equal(r.data.replacements, 0);
+    assert.equal(r.data.written, null);
+  });
+
+  await check("replace_files: dry run, then in place; backups are not changed again", async () => {
+    const d = path.join(wDir, "many");
+    fs.mkdirSync(path.join(d, "sub"), { recursive: true });
+    fs.writeFileSync(path.join(d, "a.txt"), "id 150\n");
+    fs.writeFileSync(path.join(d, "sub", "b.txt"), "id 160 and 170\n");
+    fs.writeFileSync(path.join(d, "c.md"), "id 180\n");
+    fs.writeFileSync(path.join(d, "d.bin"), Buffer.from([0, 0x31, 0x35, 0x30, 0]));
+    const args = { pattern: "matchEnd find( int[100,199] ); loop", replacement: "N", directory: d, extensions: "txt" };
+    let r = await call("scripal_replace_files", { ...args, dry_run: true });
+    assert.ok(!r.error, r.text);
+    assert.equal(r.data.files_with_matches, 2);
+    assert.equal(r.data.files_changed, 0);
+    assert.equal(r.data.total_replacements, 3);
+    assert.equal(fs.readFileSync(path.join(d, "a.txt"), "utf8"), "id 150\n");
+    r = await call("scripal_replace_files", args);
+    assert.equal(r.data.files_changed, 2);
+    assert.equal(fs.readFileSync(path.join(d, "sub", "b.txt"), "utf8"), "id N and N\n");
+    assert.equal(fs.readFileSync(path.join(d, "c.md"), "utf8"), "id 180\n");
+    r = await call("scripal_replace_files", { ...args, extensions: undefined });
+    assert.deepEqual(r.data.files.map((x) => path.basename(x.file)), ["c.md"]);
+    assert.equal(fs.readFileSync(path.join(d, "a.txt.bak"), "utf8"), "id 150\n");
+  });
+
+  await check("split_file: parts one per line", async () => {
+    const f = wf("list.csv", "red,green;blue\n");
+    let r = await call("scripal_split_file", { pattern: "match find( any( ',' ';' ) ); ifMatch end; loop", file: f, dry_run: true });
+    assert.ok(!r.error, r.text);
+    assert.equal(r.data.separators, 2);
+    assert.deepEqual(r.data.preview, ["red", "green", "blue\n"]);
+    r = await call("scripal_split_file", { pattern: "match find( any( ',' ';' ) ); ifMatch end; loop", file: f });
+    const nl = process.platform === "win32" ? "\r\n" : "\n";
+    assert.equal(fs.readFileSync(f, "utf8"), `red${nl}green${nl}blue\n`);
+    assert.equal(fs.readFileSync(f + ".bak", "utf8"), "red,green;blue\n");
+  });
+
+  await check("convert_file: Windows-1252 -> UTF-8 -> UTF-16 with BOM", async () => {
+    const f = wf("conv.txt", Buffer.from("Maß Größe\n", "latin1"));
+    let r = await call("scripal_convert_file", { file: f, to_encoding: "utf-8" });
+    assert.ok(!r.error, r.text);
+    assert.equal(r.data.from, "win1252");
+    assert.equal(r.data.lossless, true);
+    assert.equal(fs.readFileSync(f, "utf8"), "Maß Größe\n");
+    assert.deepEqual(fs.readFileSync(f + ".bak"), Buffer.from("Maß Größe\n", "latin1"));
+    r = await call("scripal_convert_file", { file: f, to_encoding: "utf-16le", backup: false });
+    assert.ok(!r.error, r.text);
+    assert.equal(r.data.bom, true);
+    assert.deepEqual(fs.readFileSync(f), utf16("Maß Größe\n"));
+    // and back, the BOM of the source is not kept as a character
+    const out = path.join(wDir, "conv8.txt");
+    r = await call("scripal_convert_file", { file: f, to_encoding: "utf8", out });
+    assert.ok(!r.error, r.text);
+    assert.equal(r.data.from, "utf16l");
+    assert.deepEqual(fs.readFileSync(out), Buffer.from("Maß Größe\n", "utf8"));
+  });
+
+  await check("convert_file: a lossy conversion is refused unless allowed", async () => {
+    const f = wf("euro.txt", "Preis 5 €\nZeile 2 ✓\n");
+    let r = await call("scripal_convert_file", { file: f, to_encoding: "iso-8859-1", dry_run: true });
+    assert.ok(!r.error, r.text);
+    assert.equal(r.data.lossless, false);
+    assert.deepEqual(r.data.first_loss, { line: 1, column: 9, character: "€" });
+    r = await call("scripal_convert_file", { file: f, to_encoding: "iso-8859-1" });
+    assert.ok(r.error && /allow_loss/.test(r.text), r.text);
+    assert.equal(fs.readFileSync(f, "utf8"), "Preis 5 €\nZeile 2 ✓\n");
+    r = await call("scripal_convert_file", { file: f, to_encoding: "windows-1252" });
+    assert.ok(r.error && /✓/.test(r.text), r.text);
+    r = await call("scripal_convert_file", { file: f, to_encoding: "windows-1252", allow_loss: true, backup: false });
+    assert.ok(!r.error, r.text);
+    assert.equal(fs.readFileSync(f)[8], 0x80);
+    r = await call("scripal_convert_file", { file: f, to_encoding: "klingon" });
+    assert.ok(r.error && /unknown encoding/.test(r.text), r.text);
+  });
+
   await client.close();
+
+  await check("SCRIPAL_MCP_ROOTS: no writing outside the roots", async () => {
+    const inside = path.join(wDir, "roots");
+    fs.mkdirSync(inside);
+    fs.writeFileSync(path.join(inside, "in.txt"), "n 5\n");
+    const outside = wf("outside.txt", "n 5\n");
+    const t2 = new StdioClientTransport({
+      command: process.execPath,
+      args: [path.join(__dirname, "..", "src", "index.js")],
+      env: { ...process.env, SCRIPAL_MCP_ROOTS: inside },
+      stderr: "pipe",
+    });
+    const c2 = new Client({ name: "smoke-test-roots", version: "0.0.0" });
+    await c2.connect(t2);
+    try {
+      const rep = async (args) => {
+        const r = await c2.callTool({ name: "scripal_replace_file", arguments: { pattern: "matchEnd find( int[1,9] ); loop", replacement: "N", ...args } });
+        return { error: !!r.isError, text: r.content[0].text };
+      };
+      let r = await rep({ file: outside });
+      assert.ok(r.error && /outside the allowed/.test(r.text), r.text);
+      r = await rep({ file: path.join(inside, "in.txt"), out: path.join(wDir, "escaped.txt") });
+      assert.ok(r.error && /outside the allowed/.test(r.text), r.text);
+      assert.ok(!fs.existsSync(path.join(wDir, "escaped.txt")));
+      r = await rep({ file: path.join(inside, "in.txt") });
+      assert.ok(!r.error, r.text);
+      assert.equal(fs.readFileSync(path.join(inside, "in.txt"), "utf8"), "n N\n");
+      assert.equal(fs.readFileSync(outside, "utf8"), "n 5\n");
+    } finally {
+      await c2.close();
+    }
+  });
+  // no temporary files left behind
+  const leftovers = [];
+  const scan = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+    if (e.isDirectory()) scan(path.join(d, e.name)); else if (/\.scripal-\d+-\d+\.tmp$/.test(e.name)) leftovers.push(e.name); } };
+  scan(wDir);
+  await check("no temporary files left", async () => assert.deepEqual(leftovers, []));
+  fs.rmSync(wDir, { recursive: true, force: true });
+
   fs.rmSync(tmp, { recursive: true, force: true });
   fs.rmSync(encDir, { recursive: true, force: true });
   console.log(`\n${passed} passed${process.exitCode ? ", some FAILED" : ""}`);

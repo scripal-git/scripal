@@ -64,12 +64,25 @@ const SIGNATURES = [
   "bool templatesFromJSON(const char *json, int len)",
 ];
 
+// C functions of newer libraries: a missing one is left out, its wrapper function throws
+const OPTIONAL_SIGNATURES = [
+  "bool fileConvert(const char *fileIn, int inLen, const char *fileOut, int outLen, int encodingIn, int encodingOut)",
+];
+
 function loadLibrary(file) {
   const lib = koffi.load(file);
   const funcs = {};
   for (const sig of SIGNATURES) {
     const fn = lib.func(sig);
     funcs[fn.info.name] = fn;
+  }
+  for (const sig of OPTIONAL_SIGNATURES) {
+    try {
+      const fn = lib.func(sig);
+      funcs[fn.info.name] = fn;
+    } catch (e) {
+      // not in this library version
+    }
   }
   return funcs;
 }
@@ -270,6 +283,22 @@ function setEncoding(encoding) {
   scripalLib.setEncoding(encoding);
   if (getErrMsg() !== "") throw new Error(getErrExp());
   return;
+}
+
+// does the loaded library have fileConvert (C interface since 1.0.12)?
+function hasFileConvert() {
+  return typeof scripalLib.fileConvert === "function";
+}
+
+// convert a file to another encoding (encodingIn ENC_DEFAULT: from its BOM or the config's encoding),
+// no BOM is written; needs a Scripal library with fileConvert (1.0.12 or newer)
+function fileConvert(fileIn, fileOut, encodingIn, encodingOut) {
+  if (!hasFileConvert())
+    throw new Error("this Scripal library (" + getVersion() + ") has no fileConvert, it needs 1.0.12 or newer");
+  clearErr();
+  const result = scripalLib.fileConvert(fileIn, byteLen(fileIn), fileOut, byteLen(fileOut), encodingIn, encodingOut) ? true : false;
+  if (getErrMsg() !== "") throw new Error(getErrExp());
+  return result;
 }
 
 function testError() {
@@ -597,6 +626,8 @@ module.exports = {
   getErrPos,
   clearErr,
   setEncoding,
+  fileConvert,
+  hasFileConvert,
   testError,
   TFResults,
   TFScripal,

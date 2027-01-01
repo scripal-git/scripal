@@ -208,6 +208,16 @@ bool splitFile(int aObjID, const char* aFileIn, int aFileInLen, const char* aFil
 bool searchFiles(int aObjID, const char* aPath, int aPathLen, const char* aDirExtension, int aDirExtensionLen , bool aRecursive);
 
 // ****************************************************************************
+// convert a file to another encoding (since version 1.0.12)
+// aFileIn,aFileInLen    - source file 
+// aFileOut,aFileOutLen  - output file (must differ from aFileIn)
+// aFileEncodingIn       - encoding of the source file, ENC_DEFAULT: from its BOM or the config's encoding
+// aFileEncodingOut      - encoding of the output file, no BOM is written
+// return - true on success
+// ****************************************************************************
+bool fileConvert(const char* aFileIn, int aFileInLen, const char* aFileOut, int aFileOutLen, int aFileEncodingIn, int aFileEncodingOut);
+
+// ****************************************************************************
 // get object result size
 // aObjID     - Scripal object ID 
 // return     - number of results

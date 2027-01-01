@@ -148,6 +148,8 @@ LIB_CTYPE bool replaceFile(int aObjID, const char* aFileIn, int aFileInLen, cons
 LIB_CTYPE bool split(int aObjID, const char* aText, int aTextLen);
 LIB_CTYPE bool splitFile(int aObjID, const char* aFileIn, int aFileInLen, const char* aFileOut, int aFileOutLen, int aFileEncoding);
 LIB_CTYPE bool searchFiles(int aObjID, const char* aPath, int aPathLen, const char* aDirExtension, int aDirExtensionLen , bool aRecursive);
+// convert a file to another encoding (aFileEncodingIn ENC_DEFAULT: from its BOM or the config's encoding), no BOM is written
+LIB_CTYPE bool fileConvert(const char* aFileIn, int aFileInLen, const char* aFileOut, int aFileOutLen, int aFileEncodingIn, int aFileEncodingOut);
 LIB_CTYPE int  getResultSize(int aObjID);
 LIB_CTYPE bool getResultSpecs(int aObjID, int aIndex, int* aEncoding, int* aMatchType, int* aPositionType);
 LIB_CTYPE bool getResultStr(int aObjID, int aIndex, const char** aResult, int* aResultLen);
