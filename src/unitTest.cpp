@@ -335,6 +335,11 @@ void unitTestTemplate() {
   output("test template\n\n");
   std::string source, text;
   TFScripal* obj = nullptr;
+  // templates are global: each case defines its own, so clear them before every case
+  auto clearTemplates = []() {
+    for (const char *name : {"roadMarker", "findText", "findSub", "findSub1", "findSub2"})
+      templates.clear(name);
+  };
 
   output("result should show: \n1007 Mountain Drive, 63527 Gotham City\n1938 Sullivan Lane, 55555 Metropolis\n\n");
   source = "< roadMarker = { any( ~'avenue' ~'ave.' ~'road' ~'street' ~'boulevard'  ~'drive'  ~'lane' ) } >\n"
@@ -349,6 +354,7 @@ void unitTestTemplate() {
   text =   "He lives in 1007 Mountain Drive, 63527 Gotham City, and is a superhero with questionable reputation. His buddy lives in 1938 Sullivan Lane, 55555 Metropolis"; 
 
   clearError();
+  clearTemplates();
   obj = new TFScripal(source);
   if (errorMsg != ERR_NONE)
     return;
@@ -366,6 +372,7 @@ void unitTestTemplate() {
   text =   "This is a test"; 
 
   clearError();
+  clearTemplates();
   delete(obj);
 
   obj = new TFScripal(source);
@@ -384,6 +391,7 @@ void unitTestTemplate() {
   text =   "This is test1test2test3"; 
 
   clearError();
+  clearTemplates();
   delete(obj);
 
   obj = new TFScripal(source);
@@ -403,6 +411,7 @@ void unitTestTemplate() {
   text =   "This is level1level2"; 
 
   clearError();
+  clearTemplates();
   delete(obj);
 
   obj = new TFScripal(source);
@@ -423,6 +432,7 @@ void unitTestTemplate() {
   text =   "This is level1level2level3level4level5"; 
 
   clearError();
+  clearTemplates();
   delete(obj);
 
   obj = new TFScripal(source);
@@ -434,6 +444,8 @@ void unitTestTemplate() {
     output(obj->results.text[0]  + "\n\n");
   };  
 
+  delete(obj);
+  clearTemplates();
 } 
 
 
