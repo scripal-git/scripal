@@ -167,10 +167,10 @@ by all threads.
 * delete the template with the given name<br>
 **templates.clear(string aName)**
 
-* clear all templates<br>
+* clear all templates (your own, the built-in templates stay)<br>
 **templates.reset()**
 
-* get the template with the given name<br>
+* get the template with the given name, also the source of a [built-in template](/docs/Templates.md)<br>
 **string templates.get(string aName)**
 
 * create a template with the given name<br>

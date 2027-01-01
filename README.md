@@ -4,14 +4,73 @@
 
 # Scripal text processor
 
-Scripal is a multipurpose tool for matching and manipulating text, testing for similarity and finding patterns in strings and files, as well as for finding, comparing and converting files.
-It is written in **C++** for best performance and can be used as a console application or as a library. It is also available for **C**, **Python**, **C#**, **Java** and **Node.js**.<br> 
+Scripal is a text matcher, an alternative to regular expressions with patterns you can read.
+It understands what regex only sees as characters: **numbers and number ranges**, **similar words** and **common values like IP addresses, e-mails and dates**, ready to use as templates.<br>
+Scripal is written in **C++** and runs as a console application or as a library for **C++**, **C**, **Python**, **C#**, **Java** and **Node.js**, and as an **MCP server** for AI agents.
+Matching runs in linear time ( O(n) ) and gives the same results on every OS and in every language.
 
-Scripal is meant as an alternative to regular expressions, but offers more functionality, like finding similar words based on edit distances, and file operations.<br> 
-Its syntax is easy to read and closer to the notation known from programming languages, with constructs like if conditions, operator blocks and loops.<br>
-With its built-in debugging functionality, the internals are easy to understand and flaws in your own patterns are found quickly.<br>
-Scripal is for those who struggle with the compressed syntax of regular expressions and prefer readability and step-by-step control.<br>
-It gives the user hands-on control over the execution, which runs in linear time ( O(n) ). Simple text searches are comparable to fast string searches in programming languages.  
+## What Scripal does better than regex
+
+### Numbers, not digits
+
+Scripal reads numbers as values. A range is written as a range, and a number is always found as a whole.
+
+find the integers from 380 to 1400:
+
+| | pattern | on *379 380 1400 1401 A999 250.5 999 3.999* |
+|---|---|---|
+| Regex | `\b(3[8-9][0-9]\|[4-9][0-9]{2}\|1[0-3][0-9]{2}\|1400)\b` | 380, 1400, 999, 999 (the second one from the decimal 3.999) |
+| Scripal | `matchEnd find( int[380,1400] ); loop` | 380, 1400, 999 |
+
+- decimals and negative numbers: `[10,99.99]` finds 12.50 and 99.99 in *Price 9.99, 12.50 and 99.99, 100*, `int[-100,-10]` finds -10 and -99 in *-5 -10 -99 -101*
+- number formats of 30 languages with one setting: with `% = { "locale": "de" }`, `[1000,5000]` finds 1.234,50
+- hex, octal, binary, digits of other scripts, and numbers inside words (`embedded` finds 17 in 'A17')
+
+see [numbers](/docs/Language.md#number-or-number-range)
+
+### Fuzzy search
+
+Regex finds exactly what you write. Scripal also finds words that are similar, for typos, OCR errors and word forms, and combines them with the rest of the pattern:
+
+```
+matchEnd find( like 'invoice' blank 'no.' blank int[1000,99999] ); loop
+```
+finds `Invoive no. 4711` (similarity 0.86) and `INVOICES no. 12345` (0.88) in *Invoive no. 4711, reminder no. 5, INVOICES no. 12345, invoice no. 7*.
+The result tag holds the similarity; `like[0.7]` sets the minimum, and phrases like `like 'New York'` compare several words.
+
+Beyond patterns, Scripal finds the nearest matches of a text in a file and measures how different two texts or files are (Levenshtein, Jaro-Winkler and others).
+
+see [like](/docs/Language.md#operand-attributes)
+
+### Templates
+
+A template is a named piece of a pattern, used by its name like a function. Scripal comes with [built-in templates](/docs/Templates.md) for the values programmers search for most:
+`<email>`, `<url>`, `<ipv4>`, `<ipv6>`, `<ip>`, `<mac>`, `<uuid>`, `<isodate>`, `<time>`, `<isodatetime>`, `<hexcolor>`, `<semver>`.
+
+find an IPv4 address with a port:
+
+| | pattern | on *10.0.0.1:8080 10.0.0.2:99999 1.2.3.4.5:80 192.168.0.1:443* |
+|---|---|---|
+| Regex | `\b(?:(?:25[0-5]\|2[0-4]\d\|1\d\d\|[1-9]?\d)\.){3}(?:25[0-5]\|2[0-4]\d\|1\d\d\|[1-9]?\d):(?:6553[0-5]\|655[0-2]\d\|65[0-4]\d{2}\|6[0-4]\d{3}\|[1-5]\d{4}\|[1-9]\d{0,3})\b` | 10.0.0.1:8080, 2.3.4.5:80 (from 1.2.3.4.5), 192.168.0.1:443 |
+| Scripal | `matchEnd find( <ipv4> ':' int[1,65535] ); loop` | 10.0.0.1:8080, 192.168.0.1:443 |
+
+Write your own templates, with arguments:
+```
+< road = { any( ~'street' ~'avenue' ~'road' ~'drive' ) } >
+matchEnd find( int[1,99999] blank word blank <road> ); loop
+```
+finds `12 Baker Street` and `1007 Mountain Drive`.
+
+see [templates](/docs/Templates.md)
+
+### And more
+
+* **readable:** patterns look like a small program, with if conditions, blocks, loops and comments.<br><br>
+* **predictable:** linear time, no catastrophic backtracking, no bad surprises with large texts.<br><br>
+* **names:** match results can be held in variables (called names) and used in further matches.<br><br>
+* **comprehensible:** debug information at compile time and run time shows every step.<br><br>
+* **internationalization:** digits in other scripts, number formats of 30 languages (1,234.5, 1.234,5, 1 234,5, 1’234.5), UTF-8, UTF-16, UTF-32, Windows code pages and most other popular character encodings.<br><br>
+* **files:** find, compare and convert files, and search through them with patterns.<br><br>
 
 ### Use with AI agents (MCP)
 
@@ -24,36 +83,6 @@ claude mcp add scripal -- npx -y scripal-mcp@latest
 ```
 
 Every other client starts the same command, `npx -y scripal-mcp@latest`. See [wrapper/mcp/README.md](wrapper/mcp/README.md) for the setup of each client. Runs on Linux x64 and Windows x64 with Node.js 18 or newer.
-
-**use cases:**
- 
-match number ranges:<br>**match ([1,200])**  
-
-match character classes:<br>**word, letter, blank, begin-of-sentence, begin-of-word etc.**
-
-logical operands:<br>**any ('city' 'town')** or **every ('dog' 'cat')** 
-<br>and combine logic:<br> **all ( any('street' 'avenue') any(' city' ' town') )** 
-
-control the flow by:<br>**skipping text, repeating searches in loops, moving to a given position etc.**
-
-use templates for repeating patterns:<br>
-**< roadMarker = { any( ~'avenue' ~'ave.' ~'road' ~'street' ~'boulevard' ~'drive' ~'lane' ) } >**<br>
-**match < roadMarker >**  
-
-### Scripal's advantages are: 
-
-* **readable:** The pattern (source code) is intuitive, more like a programming language (if conditions, loops), and allows comments.<br><br>
-* **fast:** Scripal is very fast for simple searches, which may then be followed by more complex match operations. Linear time, no bad surprises with large texts.<br><br>
-* **versatile:** Works on strings and files from many programming languages, and as a standalone tool.<br><br>
-* **smart:** Scripal interprets numbers (hex, octal...), number ranges and other lexical elements, no hassle with single digits as in RegEx.<br><br>
-* **functional:** Match results can be held in variables (called names) and used in further matches, and templates work like functions.<br><br> 
-* **similarity:** Finds similar words and text (example: nearest distance comparison) and evaluates how different two text blocks are. Inside a pattern, fuzzy words combine with numbers: `matchEnd find( like 'Rechnung' blank 'Nr.' blank int[1000,99999] ); loop` also finds the OCR error 'Rechnunq Nr. 4711'.<br><br> 
-* **comprehensible:** Produces debug information at compile time and run time.<br><br>
-* **internationalization:** Scripal takes internationalization seriously and supports most natural languages, e.g. digits in other scripts, and the number formats of 30 languages (1,234.5, 1.234,5, 1 234,5, 1’234.5) with one setting: `% = { "locale": "de" }`.<br><br>
-* **deterministic:** Produces the same result in any programming language on any OS, and supports UTF-8, UTF-16, UTF-32, Windows code pages and most other popular character encodings.<br><br>
-* **more intuitive and precise than RegEx** e.g.: find all numbers in the range 380-1400<br>
- RegEx: &nbsp; **\b(3[8-9][0-9]|[4-9][0-9]{2}|1[0-3][0-9]{2}|1400)\b**<br>
- Scripal: &nbsp; **match find (int[380,1400]); ifMatch end; loop**
 
 ###  how it works  
 
@@ -88,8 +117,9 @@ match find( 'pass' move[2] letter )
 match ( 'apple ' any ('pie' 'tree' 'cake') )
 </pre>
 
-**match IPv4**
+**match an IPv4 address with the built-in template, or spelled out**
 <pre>
+match ( &lt;ipv4&gt; )
 match ( embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] )
 </pre>
 
@@ -100,6 +130,10 @@ match ( embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] '.' embedded[0,2
 ##  further examples
 
 [examples](/docs/Examples.md)
+
+##  templates
+
+[built-in templates](/docs/Templates.md)
 
 ##  getting started with the tool
 
