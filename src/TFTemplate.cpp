@@ -151,41 +151,39 @@ void TFTemplate::reset() {
 // aSource - Scripal source code
 // ****************************************************************************
 void TFTemplate::read(std::string &aSource) {
-  std::size_t posPtr = 0, endPtr = nPos, defPos;
-  std::string newSource;
-  bool textOpen = false;
-  std::array<std::size_t ,2> block, innerBlock;
+  std::size_t posPtr = 0;
   LOCK_TEMPS
   
   try {
     while (posPtr < aSource.size()) {
-      block = getBlock(aSource, posPtr, getCP(ctrlTempBegin, 0), getCP(ctrlTempEnd, 0), ctrlEndPoints);
-      if (block[0] == nPos)
-        break; 
+      // next '<' outside texts and comments
+      std::size_t beginPtr = findCode(aSource, posPtr, getCP(ctrlTempBegin, 0));
+      if (beginPtr == nPos)
+        break;
+      posPtr = beginPtr + ctrlTempBegin.size();
 
-      innerBlock = getBlock(aSource, block[0] + ctrlBlockBegin.size(), getCP(ctrlBlockBegin, 0), getCP(ctrlBlockEnd, 0), ctrlEndPoints);
-      if ((innerBlock[0] == nPos) || (innerBlock[1] > block[1])) {
-        //  no defintion -> continue 
-        posPtr = block[1] + 1;
+      // a definition: '<' name '=' '{' on one line, the '{' may follow on the next line
+      std::size_t defPos = aSource.find_first_of("=<>{};'\"`\r\n", posPtr);
+      if ((defPos == nPos) || (aSource[defPos] != '='))
         continue;
-      };
+      std::string tempName = trimText(aSource.substr(posPtr, defPos - posPtr));
+      std::size_t bodyPtr = aSource.find_first_not_of(" \t\r\n", defPos + 1);
+      if ((tempName == "") || (bodyPtr == nPos) || (aSource.compare(bodyPtr, ctrlBlockBegin.size(), ctrlBlockBegin) != 0))
+        continue;
 
-      // '=' follows?
-      defPos = aSource.find("=", block[0]);
-      if ((defPos > innerBlock[0]) || (defPos == nPos)) {
-        // no definiton -> continue
-        posPtr = block[1] + 1;
-        continue;
+      // body up to the matching '}' (any number of lines), then '>'
+      std::array<std::size_t, 2> body = getBlock(aSource, bodyPtr, getCP(ctrlBlockBegin, 0), getCP(ctrlBlockEnd, 0), {});
+      std::size_t endPtr = (body[1] == nPos) ? nPos : aSource.find_first_not_of(" \t\r\n", body[1] + 1);
+      if ((endPtr == nPos) || (aSource.compare(endPtr, ctrlTempEnd.size(), ctrlTempEnd) != 0)) {
+        setError(ERR_NO_TEMPLATE_END + ", '" + tempName + "'", beginPtr, aSource);
+        break;
       }
 
-      // template found -> get name
-      std::string tempName = trimText(aSource.substr(block[0] + ctrlTempBegin.size(), defPos - block[0] - ctrlTempBegin.size()));
-    
-      std::string tempSource = aSource.substr(innerBlock[0] + ctrlBlockBegin.size(), innerBlock[1] - innerBlock[0] - ctrlBlockEnd.size());
-      set(tempName, tempSource);
+      std::string tempSource = aSource.substr(body[0] + ctrlBlockBegin.size(), body[1] - body[0] - ctrlBlockBegin.size());
+      set(tempName, cleanBody(tempSource));
    
-      aSource.erase(block[0], block[1] - block[0] + 1);
-      posPtr = block[0];
+      aSource.erase(beginPtr, endPtr + ctrlTempEnd.size() - beginPtr);
+      posPtr = beginPtr;
     } 
   } catch (std::exception &aC) {
     UNLOCK_TEMPS
@@ -193,6 +191,109 @@ void TFTemplate::read(std::string &aSource) {
   }
   UNLOCK_TEMPS
   return;
+}
+
+// ****************************************************************************
+// end of a text in scripal code 
+// aSource    - Scripal source code
+// aIndex     - position of the opening delimiter
+// return     - position after the closing delimiter (or the size of the source)
+// ****************************************************************************
+std::size_t TFTemplate::skipText(const std::string &aSource, std::size_t aIndex) {
+  char32_t delimiter = 0, codePoint = 0;
+  std::size_t posPtr = aIndex + getCP(aSource, aIndex, delimiter);
+  while (posPtr < aSource.size()) {
+    posPtr += getCP(aSource, posPtr, codePoint);
+    if (codePoint == escChar) {
+      // skip the escaped code point
+      if (posPtr < aSource.size())
+        posPtr += getCP(aSource, posPtr, codePoint);
+    } else if (codePoint == delimiter) {
+      break;
+    }
+  }
+  return(posPtr);
+}
+
+// ****************************************************************************
+// next code point outside texts and comments 
+// aSource    - Scripal source code
+// aIndex     - start index in source
+// aCP        - code point to find
+// return     - position of the code point or nPos
+// ****************************************************************************
+std::size_t TFTemplate::findCode(const std::string &aSource, std::size_t aIndex, char32_t aCP) {
+  std::size_t posPtr = aIndex;
+  char32_t codePoint = 0;
+  while (posPtr < aSource.size()) {
+    int len = getCP(aSource, posPtr, codePoint);
+    if (codePoint == aCP)
+      return(posPtr);
+    int index = findIdentifier(SP_GRAMMAR_CTRL, toString(codePoint));
+    if ((index != -1) && (identifiers[index].codeID == SP_CTRL_TEXT)) {
+      posPtr = skipText(aSource, posPtr);
+    } else if (aSource.compare(posPtr, ctrlComment.size(), ctrlComment) == 0) {
+      // comment up to the end of the line
+      posPtr = aSource.find_first_of("\r\n", posPtr);
+    } else {
+      posPtr += len;
+    }
+  }
+  return(nPos);
+}
+
+// ****************************************************************************
+// body of a template definition: without comments and empty lines, lines trimmed,
+// so that a body written over several lines works inside an operand
+// aBody      - template body between '{' and '}'
+// return     - cleaned body
+// ****************************************************************************
+std::string TFTemplate::cleanBody(const std::string &aBody) {
+  // remove comments; a line break inside ( ) or [ ] is a blank, an operand may go over several lines
+  std::string code;
+  std::size_t posPtr = 0;
+  char32_t codePoint = 0;
+  int depth = 0;
+  while (posPtr < aBody.size()) {
+    int len = getCP(aBody, posPtr, codePoint);
+    int index = findIdentifier(SP_GRAMMAR_CTRL, toString(codePoint));
+    if ((index != -1) && (identifiers[index].codeID == SP_CTRL_TEXT)) {
+      std::size_t endPtr = skipText(aBody, posPtr);
+      code += aBody.substr(posPtr, endPtr - posPtr);
+      posPtr = endPtr;
+      continue;
+    } 
+    if (aBody.compare(posPtr, ctrlComment.size(), ctrlComment) == 0) {
+      posPtr = aBody.find_first_of("\r\n", posPtr);
+      continue;
+    }
+    if ((codePoint == '(') || (codePoint == '['))
+      ++depth;
+    else if (((codePoint == ')') || (codePoint == ']')) && (depth > 0))
+      --depth;
+    if ((depth > 0) && ((codePoint == '\n') || (codePoint == '\r')))
+      code += " ";
+    else
+      code += aBody.substr(posPtr, len);
+    posPtr += len;
+  }
+
+  // trim lines, drop empty ones
+  std::string result;
+  std::size_t lineStart = 0;
+  while (lineStart <= code.size()) {
+    std::size_t lineEnd = code.find('\n', lineStart);
+    if (lineEnd == nPos)
+      lineEnd = code.size();
+    std::string line = trimText(code.substr(lineStart, lineEnd - lineStart));
+    if (line != "") {
+      if (result != "")
+        result += "\n";
+      result += line;
+    }
+    lineStart = lineEnd + 1;
+  }
+  return(result);
 }
 
 // ****************************************************************************

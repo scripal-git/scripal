@@ -1260,6 +1260,57 @@ void unitTestFixes() {
     delete obj;
   }
   checkFix("comments: no template defined in a comment", templates.get("cmty") == "", templates.get("cmty"));
+
+  // template definitions over several lines: comments and empty lines removed, a line break inside ( ) or [ ] is a blank
+  for (auto &test : std::vector<std::array<std::string, 3>>{
+         {"< mlroad = {\n  // road types\n  any( ~'street' ~'avenue'   // more later\n       ~'road' )\n} >\n"
+          "matchEnd find( int[1,99999] blank word blank <mlroad> ); loop", "at 12 Baker Street and 7 Elm Road", "12 Baker Street|7 Elm Road"},
+         {"< mlend =\r\n{\r\n  <ipv4> ':' int[1,\r\n 65535]\r\n} >\r\nmatchEnd find( <mlend> ); loop", "10.0.0.1:80 1.2.3.4.5:80", "10.0.0.1:80"},
+         {"< mlab = {\n  match find( 'a' )\n  ifMatch {\n    matchEnd find( 'b' )\n  }\n} >\n<mlab>", "x a y b", "a y b"},
+         {"< mltxt = {\n  '}> // no comment'\n} >\nmatchEnd find( <mltxt> ); loop", "a }> // no comment", "}> // no comment"},
+         {"< mlfz = {\n  like[<2>] <1>\n} >\nmatchEnd find( < mlfz {'Rechnung'}{0.7} > ); loop", "Rechnunq", "Rechnunq"},
+         {"< mlx = { 'b' } >\n< mly = {\n  'c' <mlx>\n} >\nmatchEnd find( <mly> ); loop", "cb c", "cb"},
+         {"matchEnd find( '< mlq = { 1 } >' ); loop", "< mlq = { 1 } >", "< mlq = { 1 } >"}}) {
+    clearError();
+    for (auto name : {"mlroad", "mlend", "mlab", "mltxt", "mlfz", "mlx", "mly", "mlq"})
+      templates.clear(name);
+    obj = new TFScripal(test[0]);
+    obj->match(test[1]);
+    std::string got = joinResults(obj);
+    checkFix("multi-line template: " + test[0], (errorMsg == ERR_NONE) && (got == test[2]), got + " " + errorMsg);
+    delete obj;
+  }
+  templates.clear("mlbody");
+  obj = new TFScripal("< mlbody = {\n  // road types\n\n  any( ~'street' ~'avenue'   // more later\n       ~'road' )\n  'x'\n} >\n");
+  delete obj;
+  checkFix("multi-line template: body cleaned", templates.get("mlbody") == "any( ~'street' ~'avenue'           ~'road' )\n'x'", templates.get("mlbody"));
+  templates.clear("mlbody");
+  checkFix("multi-line template: no definition in a text", templates.get("mlq") == "", templates.get("mlq"));
+  for (auto name : {"mlroad", "mlend", "mlab", "mltxt", "mlfz", "mlx", "mly", "mlq"})
+    templates.clear(name);
+  // a definition without '}' or '>': one error, nothing compiled; a duplicate name is only logged
+  for (auto &test : std::vector<std::pair<std::string, std::string>>{
+         {"< mlbad = {\n  'a'\nmatchEnd find( 'a' ); loop", ERR_NO_TEMPLATE_END + ", 'mlbad'"},
+         {"< mlbad = { 'a' }\nmatchEnd find( 'a' ); loop", ERR_NO_TEMPLATE_END + ", 'mlbad'"},
+         {"matchEnd find( <mlnone> ); loop", ERR_NO_TEMPLATE}}) {
+    clearError();
+    obj = new TFScripal(test.first);
+    checkFix("multi-line template error: " + test.first, (errorMsg == test.second), errorMsg);
+    delete obj;
+  }
+  {
+    clearError();
+    templates.clear("mldup");
+    obj = new TFScripal("< mldup = { 'b' } >\nmatchEnd find( <mldup> ); loop");
+    delete obj;
+    obj = new TFScripal("< mldup = { 'b' } >\nmatchEnd find( <mldup> ); loop");
+    obj->match("a b");
+    std::string got = joinResults(obj);
+    checkFix("template: a source compiled again still works (duplicate name only logged)", (errorMsg == ERR_NONE) && (got == "b"), got + " " + errorMsg);
+    delete obj;
+    templates.clear("mldup");
+    clearError();
+  }
   templates.clear("cmtx");
   clearError();
   {

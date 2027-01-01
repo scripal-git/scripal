@@ -23,11 +23,22 @@ TFCompile::TFCompile(const std::string &aSource, TFScripal &aOutput) {
  
   clearError();
 
-  // fill in template source
-  templates.read(source); 
-  templates.apply(source, args); 
+  // fill in template source; a duplicate template name is only logged: templates are global, a source
+  // compiled again (e.g. by the MCP server for every call) defines its templates again
+  auto templateError = []() {
+    return((errorMsg != ERR_NONE) && (errorMsg.compare(0, ERR_DUPLICATE_TEMPLATE.size(), ERR_DUPLICATE_TEMPLATE) != 0));
+  };
+  templates.read(source);
+  if (!templateError())
+    templates.apply(source, args);
 
-  if (errorMsg != ERR_NONE) {
+  if (!templateError())
+    clearError();
+  else {
+    // a template error is reported by run() (it clears errors first), nothing is compiled
+    prepError = errorMsg;
+    prepErrorExp = errorExp;
+    prepErrorPos = errorPos;
     // set source in TFScripal object to modified source
     output->source = source;
     return;
@@ -36,9 +47,9 @@ TFCompile::TFCompile(const std::string &aSource, TFScripal &aOutput) {
   // read config settings, an error is reported by run() (it clears errors first)
   aOutput.jsonConfig = config.read(source);
   if (errorMsg != ERR_NONE) {
-    configError = errorMsg;
-    configErrorExp = errorExp;
-    configErrorPos = errorPos;
+    prepError = errorMsg;
+    prepErrorExp = errorExp;
+    prepErrorPos = errorPos;
   }
 
   // set source in TFScripal object to modified source
@@ -57,10 +68,10 @@ bool TFCompile::run() {
   clearError();
   output->code.clear();
 
-  if (configError != "") {
-    errorMsg = configError;
-    errorExp = configErrorExp;
-    errorPos = configErrorPos;
+  if (prepError != "") {
+    errorMsg = prepError;
+    errorExp = prepErrorExp;
+    errorPos = prepErrorPos;
     return(false);
   }
  

@@ -27,6 +27,9 @@ class TFTemplate {
   private:
   std::map<std::string, std::string> sources;  
   std::array<std::size_t, 2> getBlock(const std::string &aSource, std::size_t aIndex, char32_t aStartCP, char32_t aEndCP, std::vector<char32_t> aFinalCP);
+  std::size_t skipText(const std::string &aSource, std::size_t aIndex);
+  std::size_t findCode(const std::string &aSource, std::size_t aIndex, char32_t aCP);
+  std::string cleanBody(const std::string &aBody);
 };
 
 extern TFTemplate templates;

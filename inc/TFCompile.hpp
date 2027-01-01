@@ -28,8 +28,8 @@ class TFCompile {
   std::size_t lastBlock = nPos;             // start of last block
   std::vector<std::size_t> opdPath;         // operand path in Scripal , index zero is top operand 
   std::vector<std::size_t> blocks ;         // index into output's operators marking begin of blocks
-  std::string configError, configErrorExp; // error of the inline config (% = { ... }), reported by run()
-  std::size_t configErrorPos = nPos;
+  std::string prepError, prepErrorExp; // error of the templates or the inline config (% = { ... }), reported by run()
+  std::size_t prepErrorPos = nPos;
   
   TFCompile (const std::string &aSource, TFScripal &aOutput); 
 

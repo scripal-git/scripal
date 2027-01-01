@@ -91,6 +91,9 @@ const std::string VERSION  = "1.0.12";
 // unless is a look-behind only: the text it matches may start the next operand (unless letter 'v' never matched 'v'),
 //   an operand blocked by unless keeps no match of an earlier position (a failed try matched, wrong begin of region)
 // each no longer ends with an empty match when only an unless operand matched
+// template definitions may go over several lines: comments and empty lines of the body are removed, a line break
+//   inside ( ) or [ ] is a blank; a definition without '}' or '>' is an error (end of template missing)
+// an error of the templates (end missing, template not found) is reported alone, it no longer adds a compile error
 // a comment no longer takes the line end: 'loop // c' or 'match ( 'a' ) // c' followed by another line was a compile error
 // no template calls or definitions in comments ('// <x>' was 'template not found'); around template calls only the
 //   delimiter that opened a text ends it ('it"s' <x>), '\\\\' does not escape the delimiter that follows

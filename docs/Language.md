@@ -477,7 +477,13 @@ the entire expression matches an address like
   
 define a template in the source with  
 <pre>< name = { code } ></pre>
-a definition is on one line; a template in a comment is neither defined nor called
+a definition may go over several lines (since version 1.0.12); comments and empty lines of the body are removed, and a line break inside ( ) or [ ] counts as a blank, so a long operand may be split:
+<pre>< road = {
+  // road types
+  any( ~'avenue' ~'ave.' ~'road' ~'street'
+       ~'boulevard' ~'drive' ~'lane' )
+} ></pre>
+a body with several statements keeps its line breaks; a template call is on one line; a template in a comment or a text is neither defined nor called
 
 templates may have arguments 
 <pre> <1> <2> ..</pre>
