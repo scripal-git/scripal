@@ -241,6 +241,7 @@ bool TFScripal::matchFile(const std::string &aFile, int aFileEncoding) {
   // file too big?
   if ((int)text.size() > config.maxFileSize * 1000000) {
     setError(ERR_FILE + ", file too big to scan '" + aFile + "'"); 
+    text.reset();
     return(false);
   };      
 
@@ -272,6 +273,10 @@ bool TFScripal::matchFile(const std::string &aFile, int aFileEncoding) {
   }
   else
     results.encoding = ENC_UTF8;    // not reset by results.init, may hold the encoding of a former match
+
+  // close the file (Windows: an open file can't be renamed or deleted while the object exists);
+  // for other encodings text refers to textSource, which ends here
+  text.reset();
   
   return(result);
 }

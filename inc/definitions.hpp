@@ -91,6 +91,8 @@ const std::string VERSION  = "1.0.12";
 // unless is a look-behind only: the text it matches may start the next operand (unless letter 'v' never matched 'v'),
 //   an operand blocked by unless keeps no match of an earlier position (a failed try matched, wrong begin of region)
 // each no longer ends with an empty match when only an unless operand matched
+// matchFile closes the file when done: on Windows the file could not be renamed or deleted while the object
+//   existed, and for files not in UTF-8 the object kept a pointer to freed memory
 // C interface and JavaScript: fileConvert() converts a file to another encoding (was only in the C++ library and -k)
 // MCP server: tools that change files, with a .bak backup and dry_run: scripal_replace_file, scripal_replace_files,
 //   scripal_split_file, scripal_convert_file (checks that no character is lost)

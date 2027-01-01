@@ -425,6 +425,7 @@ async function main() {
     assert.equal(r.data.separators, 2);
     assert.deepEqual(r.data.preview, ["red", "green", "blue\n"]);
     r = await call("scripal_split_file", { pattern: "match find( any( ',' ';' ) ); ifMatch end; loop", file: f });
+    assert.ok(!r.error, r.text);
     const nl = process.platform === "win32" ? "\r\n" : "\n";
     assert.equal(fs.readFileSync(f, "utf8"), `red${nl}green${nl}blue\n`);
     assert.equal(fs.readFileSync(f + ".bak", "utf8"), "red,green;blue\n");

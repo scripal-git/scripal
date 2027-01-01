@@ -554,6 +554,21 @@ function backupPath(abs) {
   return bak;
 }
 
+// rename over an existing file; on Windows a virus scanner or indexer may hold the file for a moment
+// (EPERM, EACCES, EBUSY): retry for up to 3 seconds, as graceful-fs does
+function renameOver(from, to) {
+  const start = Date.now();
+  for (let wait = 10; ; wait = Math.min(wait * 2, 200)) {
+    try {
+      fs.renameSync(from, to);
+      return;
+    } catch (e) {
+      if (process.platform !== "win32" || !["EPERM", "EACCES", "EBUSY"].includes(e.code) || Date.now() - start > 3000) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, wait);
+    }
+  }
+}
+
 function removeQuietly(f) {
   try { fs.unlinkSync(f); } catch { /* not there */ }
 }
@@ -573,7 +588,7 @@ function writeVia(abs, out, backup, fn) {
         fs.copyFileSync(abs, bak, fs.constants.COPYFILE_EXCL);
       }
     }
-    fs.renameSync(tmp, target);
+    renameOver(tmp, target);
     return { written: target, backup: bak };
   } finally {
     removeQuietly(tmp);
