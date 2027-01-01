@@ -10,6 +10,9 @@
 ##            or an earlier commit on main with the same src/, inc/, win/ and LICENSE, or builds them with
 ##            GitHub Actions (.github/workflows/windows-build.yml, the installer: win/installer/scripal.iss)
 ##
+## release notes: ship/notes/<version>.md, if it exists (else "New version <version>")
+## npm versions: +1 patch, unless the version in package.json is not on npm yet (set by hand, e.g. 0.2.0)
+##
 ## the script then
 ##   - updates the download links (wrapper/js/install.js, docs/InstallPackage.md) and bumps the
 ##     npm package versions (scripal, scripal-mcp), before the build so the release files contain them
@@ -150,9 +153,20 @@ else
   sed -i "s|releases/download/$oldTag'|releases/download/$tag'|" wrapper/js/install.js
   oldVersion="${oldTag#Scripal-}"
   sed -i "s|${oldVersion//./\\.}|$version|g" docs/InstallPackage.md
-  (cd wrapper/js && npm version patch --no-git-tag-version >/dev/null)
+  # a version set by hand that is not on npm yet is kept (e.g. a minor version for new features), else +1 patch
+  bumpPatch() {   # dir name
+    local v published
+    v=$(node -p "require('$1/package.json').version")
+    published=$(npm view "$2" versions --json --prefer-online 2>/dev/null) || die "cannot read the versions of $2 from npm"
+    if node -e 'process.exit(JSON.parse(process.argv[1]).includes(process.argv[2]) ? 0 : 1)' "$published" "$v"; then
+      (cd "$1" && npm version patch --no-git-tag-version >/dev/null)
+    else
+      echo "$2 $v is not on npm yet, keeping it"
+    fi
+  }
+  bumpPatch "$rootDir/wrapper/js" scripal
   jsVersion=$(node -p "require('$jsPkg').version")
-  (cd wrapper/mcp && npm version patch --no-git-tag-version >/dev/null)
+  bumpPatch "$rootDir/wrapper/mcp" scripal-mcp
   node -e '
     const fs = require("fs");
     const [mcpPkg, serverJson, jsVersion] = process.argv.slice(1);
@@ -245,7 +259,10 @@ if gh release view "$tag" -R "$repo" >/dev/null 2>&1; then
   gh release upload "$tag" -R "$repo" --clobber "${files[@]}"
 else
   confirm "create GitHub release $tag with ${#assets[@]} files?"
-  gh release create "$tag" -R "$repo" --verify-tag --title "Scripal Version $version" --notes "New version $version" "${files[@]}"
+  # release notes: ship/notes/<version>.md if there is one
+  notes=(--notes "New version $version")
+  [ -s "$shipDir/notes/$version.md" ] && notes=(--notes-file "$shipDir/notes/$version.md")
+  gh release create "$tag" -R "$repo" --verify-tag --title "Scripal Version $version" "${notes[@]}" "${files[@]}"
 fi
 
 info "checking the release downloads"
