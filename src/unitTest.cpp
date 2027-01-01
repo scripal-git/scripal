@@ -111,17 +111,11 @@ void unitTestDigits() {
 void unitTestSplit() {
   output("split functionality test\n\n");
   output("result should show: \ntest1\ntest2\ntest3\n\n");
-  std::string appPath = trimText(config.appPath);
-  
-  #ifdef LINUX
-  if (appPath.substr(0,2) == "~/") 
-    appPath.replace(0, 1, homeDir());
-  #endif
-
   std::string source = "match find( blank ); ifMatch end; loop;"; 
   std::string text = "    test1 test2    test3   "; 
-  std::string fileIn = appPath + pathSep + "testin.txt"; 
-  std::string fileOut = appPath + pathSep + "testout.txt"; 
+  // scratch files in the temp directory (the application data folder may be read-only)
+  std::string fileIn = newTmpFile(); 
+  std::string fileOut = newTmpFile(); 
   
   std::ofstream iFile(fileIn, std::ios_base::binary);
   iFile << text; 
@@ -130,8 +124,11 @@ void unitTestSplit() {
   output("string operation\n");
   clearError();
   TFScripal* obj = new TFScripal(source);
-  if (errorMsg != ERR_NONE)
-     return;
+  if (errorMsg != ERR_NONE) {
+    removeTmpFile(fileIn);
+    removeTmpFile(fileOut);
+    return;
+  }
 
   obj->split(text);
   for (auto value: obj->results.text) 
@@ -144,6 +141,9 @@ void unitTestSplit() {
   std::string buffer;
   if (readFromFile(fileOut, buffer)) 
     output(buffer + "\n");
+  delete obj;
+  removeTmpFile(fileIn);
+  removeTmpFile(fileOut);
 } 
 
 // ****************************************************************************
@@ -152,17 +152,11 @@ void unitTestSplit() {
 void unitTestReplace() {
   output("replace functionality test\n\n");
   output("result should show:\n    replace1 replace2    replace3   \n\n");
-  std::string appPath = trimText(config.appPath);
-  
-  #ifdef LINUX
-  if (appPath.substr(0,2) == "~/") 
-    appPath.replace(0, 1, homeDir());
-  #endif
-
   std::string source = "match find('test'); ifMatch end; loop;"; 
   std::string text = "    test1 test2    test3   "; 
-  std::string fileIn = appPath + pathSep + "testin.txt"; 
-  std::string fileOut = appPath + pathSep + "testout.txt"; 
+  // scratch files in the temp directory (the application data folder may be read-only)
+  std::string fileIn = newTmpFile(); 
+  std::string fileOut = newTmpFile(); 
   
   std::ofstream iFile(fileIn, std::ios_base::binary);
   iFile << text;
@@ -171,8 +165,11 @@ void unitTestReplace() {
   clearError();    
   output("string operation\n");
   TFScripal* obj = new TFScripal(source);
-  if (errorMsg != ERR_NONE)
+  if (errorMsg != ERR_NONE) {
+    removeTmpFile(fileIn);
+    removeTmpFile(fileOut);
     return;
+  }
     
   obj->replace(text, "replace");
   if (obj->results.size() > 0) 
@@ -185,6 +182,9 @@ void unitTestReplace() {
   std::string buffer;
   if (readFromFile(fileOut, buffer)) 
     output(buffer + "\n\n");
+  delete obj;
+  removeTmpFile(fileIn);
+  removeTmpFile(fileOut);
 } 
 
 // ****************************************************************************
@@ -784,10 +784,16 @@ void unitTestFileReplace() {
     appPath.replace(0, 1, homeDir());
   }
   #endif
+  // input from the application data (only read), output to a temp file (the folder may be read-only)
   std::string fileIn = appPath + pathSep + "replace.txt";
-  std::string fileOut = appPath + pathSep + "replace.txt_";
+  std::string fileOut = newTmpFile();
 
-  std::filesystem::copy(fileIn, fileOut, std::filesystem::copy_options::update_existing);
+  std::error_code ec;
+  if (!std::filesystem::exists(fileIn, ec)) {
+    output("input file '" + fileIn + "' not found\n\n");
+    removeTmpFile(fileOut);
+    return;
+  }
 
   std::string source = "match find('testSrc'); end; loop;";
   TFScripal* obj = new TFScripal(source);
@@ -802,6 +808,7 @@ void unitTestFileReplace() {
     output("no match\n\n");
   }
   delete obj;
+  removeTmpFile(fileOut);
 };
 
 // ****************************************************************************
