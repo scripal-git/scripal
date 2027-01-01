@@ -1,8 +1,9 @@
 # Builds the Windows release files scripal.exe, scripal.dll and scripal.lib with Visual Studio 2022
-# (win/scripal.sln, Release|x64) against static Poco libraries, and runs the tests:
+# (win/scripal.sln, Release|x64) against static Poco libraries, the installer scripal-setup-<version>.exe
+# with Inno Setup (win/installer/scripal.iss), and runs the tests:
 # scripal.exe (examples, main tests, fix regression tests), the JavaScript wrapper (.github/scripts/js-check.js), the MCP smoke tests and the
-# C# wrapper (.github/scripts/cs-check) on scripal.dll.
-# Result: artifact "scripal-windows-x64" with the three files.
+# C# wrapper (.github/scripts/cs-check) on scripal.dll, and installs and uninstalls the installer.
+# Result: artifact "scripal-windows-x64" with the four files.
 #
 # start: gh workflow run windows-build.yml --ref main
 # fetch: gh run download <run id> -n scripal-windows-x64 -D ship/<version>
@@ -90,6 +91,49 @@ jobs:
           Write-Output $r
           if ($r -notmatch '"ATX-103"' -or $r -match 'ATX-207') { throw "ATX check failed" }
           Write-Output "tests passed"
+
+      # Inno Setup 6 is on the GitHub Windows images, else it is installed with Chocolatey
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path inc\definitions.hpp -Pattern 'VERSION  = "([0-9.]+)"').Matches[0].Groups[1].Value
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          & $iscc /Q "/DAppVersion=$version" "/DBinDir=$PWD\out" "/DOutputDir=$PWD\out" win\installer\scripal.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-ChildItem out
+
+      # silent per user install with PATH and developer files, run the installed scripal.exe, uninstall
+      - name: Test installer
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path inc\definitions.hpp -Pattern 'VERSION  = "([0-9.]+)"').Matches[0].Groups[1].Value
+          $dir = "$env:RUNNER_TEMP\Scripal Test"
+          $log = "$env:RUNNER_TEMP\setup.log"
+          $setupArgs = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=`"$dir`"",
+                         '/TASKS=addtopath', '/COMPONENTS=main,dev', "/LOG=`"$log`"")
+          $p = Start-Process -FilePath "out\scripal-setup-$version.exe" -Wait -PassThru -ArgumentList $setupArgs
+          if ($p.ExitCode) { Get-Content $log; throw "installer failed: $($p.ExitCode)" }
+          foreach ($f in 'scripal.exe', 'scripal.dll', 'LICENSE.txt', 'unins000.exe', 'lib\scripal.lib', 'include\TFScripal.hpp', 'include\interface.hpp') {
+            if (-not (Test-Path "$dir\$f")) { throw "not installed: $f" }
+          }
+          $usage = (& "$dir\scripal.exe" '-?' | Select-Object -First 1)
+          if ($usage -notmatch [regex]::Escape($version)) { throw "installed scripal.exe does not report version $version" }
+          $r = (& "$dir\scripal.exe" "matchEnd find( int[380,1400] ); loop" "12 380 1400 1401") -join "`n"
+          if ($r -notmatch '"380"' -or $r -notmatch '"1400"' -or $r -match '"1401"') { Write-Output $r; throw "installed scripal.exe: wrong result" }
+          $path = (Get-ItemProperty HKCU:\Environment).Path
+          if (($path -split ';') -notcontains $dir) { throw "install folder not in the user PATH: $path" }
+          $p = Start-Process -FilePath "$dir\unins000.exe" -Wait -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+          if ($p.ExitCode) { throw "uninstaller failed: $($p.ExitCode)" }
+          # the uninstaller runs from a temporary copy: wait until the files are gone
+          for ($i = 0; ($i -lt 60) -and (Test-Path "$dir\scripal.exe"); $i++) { Start-Sleep 1 }
+          if (Test-Path "$dir\scripal.exe") { throw "scripal.exe not removed by the uninstaller" }
+          $path = (Get-ItemProperty HKCU:\Environment).Path
+          if (($path -split ';') -contains $dir) { throw "install folder still in the user PATH: $path" }
+          Write-Output "installer tests passed"
 
       - uses: actions/setup-node@v7
         with:
