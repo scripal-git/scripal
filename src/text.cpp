@@ -1329,15 +1329,101 @@ static bool isThousandsGroup(TFAccess &aText, std::size_t aIndex, bool aAttrs[_S
 static bool isGroupBefore(TFAccess &aText, std::size_t aSepIndex, bool aAttrs[_SP_ATTR_END]) {
   const TFConfig &cfg = config;
   int count = 0;
+  char32_t first = 0;        // first digit of the group
   std::size_t pos = getPrevCP(aText, aSepIndex);
-  while ((pos != nPos) && isDigit(getCP(aText, pos), aAttrs)) {
+  while (pos != nPos) {
+    char32_t codePoint = getCP(aText, pos);
+    if (!isDigit(codePoint, aAttrs))
+      break;
+    first = codePoint;
     ++count;
     pos = getPrevCP(aText, pos);
   }
   if ((pos != nPos) && (getCP(aText, pos) == cfg.thousandsSep) && (count == 3))
     // group in the middle of a number: the groups before must be valid too
     return(isGroupBefore(aText, pos, aAttrs));
-  return((count >= 1) && (count <= 3));
+  // the first group: 1 to 3 digits, no leading zero ('0,100' is 0 and 100)
+  return((count >= 1) && (count <= 3) && (first != '0'));
+}
+
+// ***************************************************************************
+// run of digit groups joined by a separator around a digit: '31.12.2026' and '192.168.0.1'
+// for '.', '0,100,55' for ','; a separator counts only between two digits
+// aText   - text media 
+// aPos    - byte index of a digit in the run
+// aSep    - separator
+// aAttrs  - attributes (digits of the number type)
+// aFirst  - byte index of the first digit of the run
+// return  - number of separators in the run
+// ***************************************************************************
+static int separatedRun(TFAccess &aText, std::size_t aPos, char32_t aSep, bool aAttrs[_SP_ATTR_END], std::size_t &aFirst) {
+  int seps = 0;
+  std::size_t pos = aPos;
+  aFirst = aPos;
+  // backwards
+  while (true) {
+    std::size_t prev = getPrevCP(aText, pos);
+    if (prev == nPos)
+      break;
+    char32_t codePoint = getCP(aText, prev);
+    if (isDigit(codePoint, aAttrs)) {
+      pos = aFirst = prev;
+      continue;
+    }
+    std::size_t before = (codePoint == aSep) ? getPrevCP(aText, prev) : nPos;
+    if ((before == nPos) || !isDigit(getCP(aText, before), aAttrs))
+      break;
+    ++seps;
+    pos = aFirst = before;
+  }
+  // forwards
+  pos = aPos;
+  while (true) {
+    std::size_t next = getNextCP(aText, pos);
+    if ((next == nPos) || (next >= aText.size()))
+      break;
+    char32_t codePoint = getCP(aText, next);
+    if (isDigit(codePoint, aAttrs)) {
+      pos = next;
+      continue;
+    }
+    std::size_t after = (codePoint == aSep) ? getNextCP(aText, next) : nPos;
+    if ((after == nPos) || (after >= aText.size()) || !isDigit(getCP(aText, after), aAttrs))
+      break;
+    ++seps;
+    pos = after;
+  }
+  return(seps);
+}
+
+// ***************************************************************************
+// is the run of digit groups starting at aFirst a valid thousands grouping with aSep:
+// 1 to 3 digits without a leading zero, then groups of exactly 3 digits ('12.345.678')?
+// ***************************************************************************
+static bool isGroupedRun(TFAccess &aText, std::size_t aFirst, char32_t aSep, bool aAttrs[_SP_ATTR_END]) {
+  int count = 0;
+  bool firstGroup = true;
+  std::size_t pos = aFirst;
+  if (getCP(aText, aFirst) == '0')
+    return(false);
+  while ((pos != nPos) && (pos < aText.size())) {
+    char32_t codePoint = getCP(aText, pos);
+    if (isDigit(codePoint, aAttrs)) {
+      ++count;
+    } else if (codePoint == aSep) {
+      std::size_t after = getNextCP(aText, pos);
+      if ((after == nPos) || (after >= aText.size()) || !isDigit(getCP(aText, after), aAttrs))
+        break;
+      if (firstGroup ? ((count < 1) || (count > 3)) : (count != 3))
+        return(false);
+      firstGroup = false;
+      count = 0;
+    } else {
+      break;
+    }
+    pos = getNextCP(aText, pos);
+  }
+  return(!firstGroup && (count == 3));
 }
 
 // ***************************************************************************
@@ -1359,6 +1445,7 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
   bool thousands = false;
   bool digit = false;
   bool exponent = false;    // scientific notation: 'e' or 'E' was accepted
+  char32_t firstDigit = 0;  // first digit of the number (no leading zero in a thousands grouping)
   int groupDigits = 0;      // digits in the current group (strict thousands grouping)
   bool grouped = false;     // a thousands separator was accepted
 
@@ -1370,6 +1457,8 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
   codePoint = getCP(aText, index);
   if (!isDigit(codePoint, aAttrs) && (codePoint != cfg.posSign) && (codePoint != cfg.negSign) && (codePoint != cfg.decimalPoint))
     return(nPos);
+  const char32_t startCP = codePoint;
+  std::size_t runFirst;
   codePoint = 0;
 
   // what character is before start of number?
@@ -1392,11 +1481,20 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
       }
 
       if (isLetter(codePoint) || (codePoint == cfg.decimalPoint)) {
-        // decimal point, if not end of sentence -> quit
-        if (findEOS(aText, curPos) == nPos)
-          if (!aAttrs[SP_ATTR_EMBEDDED])
-            // preceeded by letter or decimal point, cannot be a number unless we are looking for embedded digits
-            return(nPos);
+        // preceeded by letter or decimal point, cannot be a number unless we are looking for embedded digits
+        // or the decimal point ends a sentence
+        bool allowed = aAttrs[SP_ATTR_EMBEDDED] || (findEOS(aText, curPos) != nPos);
+        if (!allowed && (codePoint == cfg.decimalPoint)) {
+          if (!aNoSign && ((startCP == cfg.posSign) || (startCP == cfg.negSign)))
+            // a sign after a decimal point starts a new number ('-900' in '3.6.-900')
+            allowed = true;
+          else if ((cfg.decimalPoint != '.') && isDigit(startCP, aAttrs) &&
+                   (separatedRun(aText, index, cfg.decimalPoint, aAttrs, runFirst) >= 2))
+            // a list with the decimal comma: '100' in '0,100,55' (decimalPoint ',')
+            allowed = true;
+        }
+        if (!allowed)
+          return(nPos);
       }    
       // a group after a thousands separator belongs to the number before it ('567' in '1,234,567'),
       // an embedded number may be any group of digits
@@ -1451,12 +1549,29 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
     }
   }
 
+  // digit groups joined by '.' more than once ('1.2.3', '192.168.0.1', '31.12.2026') are versions,
+  // IP addresses or dates, no numbers, unless they are a valid thousands grouping ('12.345.678' with
+  // thousandsSep '.'); embedded numbers are digits anywhere
+  if (!aAttrs[SP_ATTR_EMBEDDED]) {
+    std::size_t digitPos = index;
+    char32_t digitCP = getCP(aText, digitPos);
+    if (!aNoSign && ((digitCP == cfg.posSign) || (digitCP == cfg.negSign)))
+      digitCP = getCP(aText, digitPos = getNextCP(aText, digitPos));
+    if ((digitCP == cfg.decimalPoint) && (digitCP != nPos))
+      digitCP = getCP(aText, digitPos = getNextCP(aText, digitPos));
+    if ((digitCP != nPos) && isDigit(digitCP, aAttrs) && (separatedRun(aText, digitPos, '.', aAttrs, runFirst) >= 2) &&
+        !((cfg.thousandsSep == '.') && isGroupedRun(aText, runFirst, '.', aAttrs)))
+      return(nPos);
+  }
+
   while (index < aText.size())  {
     bool advance = false;
     std::size_t len = getCP(aText, index, codePoint);
 
     if (isDigit(codePoint, aAttrs)) {
       // digit -> advance
+      if (!digit)
+        firstDigit = codePoint;
       digit = true;
       thousands = false;
       advance = true;      
@@ -1471,6 +1586,13 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
       thousands = false;
       advance = true;      
     } else if (codePoint == cfg.decimalPoint) {
+      // a list with the decimal comma ('0,100,55' with decimalPoint ','): each part is a number
+      if (!aAttrs[SP_ATTR_EMBEDDED] && digit && (cfg.decimalPoint != '.')) {
+        std::size_t after = getNextCP(aText, index);
+        if ((after != nPos) && (after < aText.size()) && isDigit(getCP(aText, after), aAttrs) &&
+            (separatedRun(aText, after, cfg.decimalPoint, aAttrs, runFirst) >= 2))
+          break;
+      }
       // decimal point, break if second occurence or integer is expected 
       if (aAttrs[SP_ATTR_INT]) {
         // see if number is a real -> break
@@ -1501,9 +1623,9 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
       if (exponent)
         break;
       if (decimal) {
-        // second decimal point with a digit after it: a version or an IP address ('1.2.3', '192.168.0.1')
+        // second decimal point '.' with a digit after it: a version or an IP address ('1.2.3', '192.168.0.1')
         // is no number; without a digit it ends the sentence
-        if (digitNext)
+        if (digitNext && (codePoint == '.'))
           return(nPos);
         break;
       }
@@ -1531,7 +1653,7 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
       // strict grouping: 1 to 3 digits before the first separator, exactly 3 between separators,
       // exactly 3 digits after it, none after the decimal point; otherwise the number ends here
       // ('1,5' is 1 and 5, '150,5' is 150 and 5, '1,234,567' is one number)
-      if (decimal || exponent || (grouped ? (groupDigits != 3) : ((groupDigits < 1) || (groupDigits > 3))))
+      if (decimal || exponent || (grouped ? (groupDigits != 3) : ((groupDigits < 1) || (groupDigits > 3) || (firstDigit == '0'))))
         break;
       curPos = getNextCP(aText, index);
       if ((curPos == nPos) || !isThousandsGroup(aText, curPos, aAttrs))

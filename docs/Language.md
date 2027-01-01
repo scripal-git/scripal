@@ -127,10 +127,7 @@ if there are fewer matches -> reset, else the whole block counts as a match
 
 value or number ranges are written as [x, y], where @ = infinity as the end, example: [0, @]<br>
 @ as the start of a number range means no lower limit (negative infinity): [@,10] finds every number up to 10, also negative ones, int[@,-1] every negative integer; in counts like repeat[@,3] or findAt[@,5], @ as the start means 0<br>
-a sign belongs to the number: [0,10] does not find 5 in '-5' (only embedded numbers may ignore the sign), but a minus directly after a digit is a dash between two numbers: [0,10] finds 3 and 5 in '3-5'<br>
-thousands separators are only accepted in groups of three digits: '1,5' is 1 and 5, '1,234' is 1234 (see thousandsSep in the configuration)<br>
-a decimal point without a digit after it ends the sentence and is not part of the number: 'Price is 5.' gives 5 (since version 1.0.11)<br>
-numbers may be written in scientific notation, the exponent directly after the digits: '1e5', '2.5E-3' and '1.5e+10' are numbers, also as range bounds: [1e2,2e2] (since version 1.0.11)
+how numbers are recognized in the text (signs, lists, versions, dates, prefixes, scientific notation): see [numbers in the text](#numbers-in-the-text)
  
 many operands push the position pointer further
 
@@ -166,11 +163,40 @@ The number must not be directly preceded by a letter or a digit; numbers as in '
 Letters may follow the number, so numbers with units are found: '10am', '45kg' and '7.5kg' give 10, 45 and 7.5.
 To find numbers preceded by letters, as in 'A17', 'ID45ctx' or 'hgf-300-GHT', use the attribute embedded (digits only, no decimal point).
 This check only applies while searching: if the number directly follows text matched by the previous operand, that text belongs to the operand and is not checked. 'ATX-' int[103,206] finds 'ATX-103' and 'ATX' int[103,206] finds 'ATX103' (since version 1.0.7).
-Versions and IP addresses with more than one decimal point, like '1.2.3' or '192.168.0.1', are no numbers; embedded finds their parts (since version 1.0.11).
-hex, oct and bin numbers may start with their prefix: hex finds '0x1F' (31), oct '0o17', bin '0b101'; a number with a prefix is no decimal number, [0,10] does not find 0 in '0x1F' (since version 1.0.11). embedded hex finds '1F' in '0x1F' as before.
 The decimal point in Scripal source is always '.', example: 0.355. The decimal point of the scanned text is set in the config and may be locale specific.    
+Range bounds may use scientific notation ([1e2,2e2]) and, for hex, oct and bin, the prefix (hex[0x10,0x20]); hex, oct and bin bounds are written in their base: hex[1F,1F] is 31, bin[101,101] is 5.
 The range start must not be greater than the range end, [10,1] is a compile error. Use @ for an open end, example: [1900,@]   
 special attributes: int, hex, oct, bin, embedded
+
+### numbers in the text
+
+The examples use the default configuration (decimalPoint '.', thousandsSep ','), the German configuration is `% = { "decimalPoint": ",", "thousandsSep": "." }`. The results are for [@,@] unless another range is given.
+
+| text | English (default) | German | rule |
+|---|---|---|---|
+| `-5`, `+4` | -5, +4 | -5, +4 | a sign belongs to the number: [0,10] does not find 5 in '-5' |
+| `3-5` | 3, 5 | 3, 5 | a minus directly after a digit is a dash between two numbers |
+| `3.6.-900` | 3.6, -900 | 3, 6, -900 | a sign after a decimal point starts a new number (since 1.0.11) |
+| `1,234,567` | 1234567 | 1, 234, 567 | thousands grouping: 1 to 3 digits, then groups of exactly 3 |
+| `1,5` | 1, 5 | 1.5 | an invalid group ends the number before the separator |
+| `0,100` | 0, 100 | 0.1 | no leading zero in a thousands grouping (since 1.0.11) |
+| `1,2,3`, `0,100,55` | 1, 2, 3 / 0, 100, 55 | 1, 2, 3 / 0, 100, 55 | ',' between digits more than once: a list, each part is a number (since 1.0.11) |
+| `10,200,300` | 10200300 | 10, 200, 300 | a valid thousands grouping wins over a list |
+| `12.345.678` | no number | 12345678 | valid thousands grouping with '.' |
+| `1.2.3`, `192.168.0.1`, `31.12.2026` | no number | no number | '.' between digits more than once: a version, IP address or date (since 1.0.11) |
+| `Price is 5.` | 5 | 5 | a decimal point without a digit after it ends the sentence (since 1.0.11) |
+| `1e5`, `2.5E-3` | 100000, 0.0025 | 100000, but 2 and 5E-3 (`2,5E-3` is 0.0025) | scientific notation, the exponent directly after the digits; int rejects it (since 1.0.11) |
+| `5kg`, `10am`, `5em` | 5, 10, 5 | 5, 10, 5 | letters may follow a number (units) |
+| `A17`, `ID45ctx` | no number | no number | a number must not be preceded by a letter; use embedded |
+| `1.5`, `v1.2` | 1.5, no number | 1, 5 / 2 | with thousandsSep '.', one '.' between digits is an invalid group: the parts are numbers |
+| `0x1F`, `0o17`, `0b101` | no number | no number | a prefixed number is no decimal number; hex finds 0x1F (31), oct 0o17, bin 0b101 (since 1.0.11) |
+
+Special cases:
+- **Dates and versions:** to find the parts of '31.12.2026', '1.2.3' or '192.168.0.1', use embedded: `embedded[1900,2099]` finds 2026 in '31.12.2026', `embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] '.' embedded[0,255]` finds IP addresses.
+- **Lists without spaces:** '1,2,3' is a list in both configurations. In the default configuration, a list whose parts form a valid thousands grouping is one number: '10,200,300' is 10200300; write lists with a space after the comma ('10, 200, 300') to be sure. In the German configuration, a number with one decimal comma is a decimal number: '0,100' is 0.1.
+- **The sentence end:** in 'Version 1.2. Next', 1.2 is found (default configuration), the period ends the sentence.
+- **Groups of a number** are not numbers of their own: [0,1000] finds nothing in '1,234,567' (default) or '1.234.567' (German).
+- **embedded** numbers are digits anywhere and ignore all of these rules: embedded[0,1000] finds 3, 6, 900 in '3.6.-900' (with a negative range like embedded[@,@] the sign counts: -900), embedded finds 31, 12, 2026 in '31.12.2026' and embedded hex finds 1F in '0x1F'.
 
 ## logical operand
 
@@ -439,7 +465,7 @@ config values:
 - decimalPoint                           : character, decimal point of the current language (default: '.')
 
 - thousandsSep                           : character, thousands separator of the current language (default: ',')<br>
-  grouping is strict: 1 to 3 digits before the first separator, then groups of exactly 3 digits, none after the decimal point; otherwise the number ends before the separator: '1,234,567' and '1,500' are single numbers, '1,5' is 1 and 5, '150,5' is 150 and 5. The groups of a number are not numbers of their own ([0,1000] finds nothing in '1,234,567'), except for embedded numbers
+  grouping is strict: 1 to 3 digits without a leading zero before the first separator, then groups of exactly 3 digits, none after the decimal point; otherwise the number ends before the separator: '1,234,567' and '1,500' are single numbers, '1,5' is 1 and 5, '150,5' is 150 and 5, '0,100' is 0 and 100. The groups of a number are not numbers of their own ([0,1000] finds nothing in '1,234,567'), except for embedded numbers. See [numbers in the text](#numbers-in-the-text) for lists, dates and versions
 
 - posSign                                : character, + sign of the current language (default: '+')
 

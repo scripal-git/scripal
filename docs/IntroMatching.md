@@ -111,6 +111,11 @@ matches any number between 0 and 10
 <pre>match ([0, @])</pre>  
 matches any number between 0 and infinity, i.e. any number >= 0
 
+<pre>match ([@, 0])</pre>  
+matches any number <= 0, also negative ones
+
+Signs, thousands separators, lists like '1,2,3', versions and dates like '1.2.3' or '31.12.2026' and scientific notation like '1e5' follow fixed rules, see [numbers in the text](/docs/Language.md#numbers-in-the-text).
+
 for more information see [Scripal language](/docs/Language.md) 
 
 ## nearest match

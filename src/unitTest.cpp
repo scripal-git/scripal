@@ -1015,7 +1015,16 @@ void unitTestFixes() {
          {"matchEnd find( [100000,100000] ); loop", "1e5 100000 1", "1e5|100000"},
          {"matchEnd find( int[@,@] ); loop", "1e5 12 5em", "12|5"},
          {"matchEnd find( [1e2,2e2] ); loop", "150 99 1.5e2", "150|1.5e2"},
-         {"% = { \"decimalPoint\": \",\", \"thousandsSep\": \".\" }\nmatchEnd find( [@,@] ); loop", "1.234,5 1,5e3 5, 31.12.2026", "1.234,5|1,5e3|5|31|12|2026"}}) {
+         {"% = { \"decimalPoint\": \",\", \"thousandsSep\": \".\" }\nmatchEnd find( [@,@] ); loop", "1.234,5 1,5e3 5, 31.12.2026", "1.234,5|1,5e3|5"},
+         // lists: ',' more than once joins numbers of a list, '.' more than once is a version, IP address or date
+         {"matchEnd find( int[-500,500] ); loop", "3.6.-900, 675, 0,100,55", "0|100|55"},
+         {"matchEnd find( [@,@] ); loop", "3.6.-900, 675, 0,100,55", "3.6|-900|675|0|100|55"},
+         {"matchEnd find( [@,@] ); loop", "1,2,3 0,500 10,200,300 01,234", "1|2|3|0|500|10,200,300|01|234"},
+         {"% = { \"decimalPoint\": \",\", \"thousandsSep\": \".\" }\nmatchEnd find( int[-500,500] ); loop", "3.6.-900, 675, 0,100,55", "3|6|0|100|55"},
+         {"% = { \"decimalPoint\": \",\", \"thousandsSep\": \".\" }\nmatchEnd find( [@,@] ); loop", "1,2,3 1,25, 3 12.345.678 0.500", "1|2|3|1,25|3|12.345.678|0|500"},
+         {"% = { \"decimalPoint\": \",\", \"thousandsSep\": \".\" }\nmatchEnd find( [@,@] ); loop", "1.2.3 31.12.2026 192.168.0.1", ""},
+         {"% = { \"decimalPoint\": \",\", \"thousandsSep\": \".\" }\nmatchEnd find( embedded[1900,2099] ); loop", "31.12.2026", "2026"},
+         {"matchEnd find( [@,@] ); loop", "5.-3 3.6.-900", "5|-3|3.6|-900"}}) {
     clearError();
     obj = new TFScripal(test[0]);
     obj->match(test[1]);
