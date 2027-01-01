@@ -51,7 +51,7 @@
   "author": "O. Flick, M. Kuziemsky",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
-    "scripal": "^1.0.14",
+    "scripal": "^1.0.15",
     "zod": "^4.6.7"
   }
 }
