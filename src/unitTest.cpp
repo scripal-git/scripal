@@ -1141,8 +1141,27 @@ void unitTestFixes() {
   }
   clearError();
 
+  // '%' in a text or a comment is no inline config (a text '%' crashed with std::out_of_range)
+  for (auto &test : std::vector<std::array<std::string, 3>>{
+         {"matchEnd find( '%' ); loop", "50% off, 20%", "%|%"},
+         {"matchEnd find( int[0,100] \"%\" ); loop", "50% and 7 %", "50%"},
+         {"matchEnd find( '%' ) ; matchEnd find( '}' ); loop", "50% } ", "%|}"},
+         {"matchEnd find( `%{` ); loop // 100% sure", "a %{ b", "%{"},
+         {"% = { \"decimalPoint\": \",\", \"thousandsSep\": \".\" }\nmatchEnd find( [1,10] '%' ); loop", "7,5% 20%", "7,5%"},
+         {"%{\"decimalPoint\": \",\", \"thousandsSep\": \".\"}\nmatchEnd find( [1,10] ); loop", "7,5", "7,5"}}) {
+    clearError();
+    obj = new TFScripal(test[0]);
+    obj->match(test[1]);
+    std::string got = joinResults(obj);
+    checkFix("'%': " + test[0].substr(0, test[0].find(";")) + " on '" + test[1] + "'", (errorMsg == ERR_NONE) && (got == test[2]), got + " " + errorMsg);
+    delete obj;
+  }
+  clearError();
+
   // compile errors
   for (auto &test : std::vector<std::pair<std::string, std::string>>{
+         {"% = { \"likeMin\": 0.6 \nmatchEnd find( [1,10] ); loop", ERR_NO_CONFIG_END},
+         {"matchEnd find( [1,10] ); % loop", ERR_INVALID_CONFIG + ", expected % = { ... }"},
          {"matchEnd find( like int[1,9] ); loop", ERR_ATTR_LIKE}, {"matchEnd find( like blank ); loop", ERR_ATTR_LIKE},
          {"matchEnd find( like '...' ); loop", ERR_ATTR_LIKE}, {"matchEnd find( like ); loop", ERR_ATTR_NO_OPERAND},
          {"matchEnd find( like[1.5] 'x' ); loop", ERR_LIKE_RANGE}, {"matchEnd find( like[0.9,0.8] 'x' ); loop", ERR_RANGE_ORDER},

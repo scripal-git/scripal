@@ -82,6 +82,8 @@ const std::string VERSION  = "1.0.12";
 // templates: arguments of a call not at the start of the source were lost ('find( <name {'x'}> )': template not found)
 // the operator name stores no result (the named text was also a result), nameAdd stores it as documented
 // a name set again (e.g. in a loop) holds the latest value (the first one was used, the list grew per loop)
+// '%' in a text or a comment is no inline config: find( '%' ) crashed (std::out_of_range); a config without '}' or a
+//   '%' without '{' is a compile error (was lost), '=' in '% = { ... }' is optional
 // V_1.0.11
 // config.setLocale works: built-in table of languages, system locales, error for unknown locales, no change of the
 //   program's locale (it changed nothing); JSON config key 'locale'; non-ASCII separators (U+00A0, U+2019) convert

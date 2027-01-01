@@ -33,8 +33,13 @@ TFCompile::TFCompile(const std::string &aSource, TFScripal &aOutput) {
     return;
   }
 
-  // read config settings
+  // read config settings, an error is reported by run() (it clears errors first)
   aOutput.jsonConfig = config.read(source);
+  if (errorMsg != ERR_NONE) {
+    configError = errorMsg;
+    configErrorExp = errorExp;
+    configErrorPos = errorPos;
+  }
 
   // set source in TFScripal object to modified source
   output->source = source;
@@ -51,6 +56,13 @@ bool TFCompile::run() {
 
   clearError();
   output->code.clear();
+
+  if (configError != "") {
+    errorMsg = configError;
+    errorExp = configErrorExp;
+    errorPos = configErrorPos;
+    return(false);
+  }
  
   try {
     // clear output object

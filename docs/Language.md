@@ -495,6 +495,7 @@ finds words similar to 'Rechnung' with a similarity of at least 0.7 (template ca
 The configuration can be set with special methods. The configuration is bound to a thread: all Scripal objects in a thread share the same configuration.
 Configuration data can also be given at the beginning of the source as % = { ... }; this configuration is only used for that object.<br> 
 <pre>example: % = { "showCode" : true, "posSign" : "+"  } </pre>
+The '=' is optional. A '%' in a text ('50%') or in a comment is no configuration; a '%' elsewhere must start % = { ... }, and the block must end with '}', otherwise the pattern does not compile (since version 1.0.12).<br>
 
 If a config file exists at the default location, it is used implicitly. Create it by calling 
 <pre>scripal -c reset</pre>

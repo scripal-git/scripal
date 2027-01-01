@@ -527,52 +527,74 @@ bool TFConfig::resetTemp() {
   
 // ****************************************************************************
 // read config values from Scripal source
-// syntax:    % { "showCode" : true, "posSign" : "+" } %
+// syntax:    % = { "showCode" : true, "posSign" : "+" }   ('=' optional)
+// a '%' in a text ('50%') or in a comment is no config
 // aSource   - Scripal source code, will be shortened by config section 
-// return    - temporary config as JSON 
+// return    - temporary config as JSON, "" if none or on error (errorMsg set)
 // ****************************************************************************
 std::string TFConfig::read(std::string &aSource) {
-  std::size_t startPtr = nPos, posPtr = 0, endPtr = nPos;
-  std::string newSource;
-  char32_t codePoint;
-  std::string result = ""; 
-                               
+  std::size_t posPtr = 0;
   TFAccess media;
   media.assignString(&aSource);  
 
-  try {
-    while (posPtr < media.size()) {
-      if (media.substr(posPtr, ctrlConfig.size()) == ctrlConfig) {
-        startPtr = posPtr;
+  auto isTextDelim = [](char aChar) { return((aChar == '\'') || (aChar == '"') || (aChar == '`')); };
+  auto skipBlanks = [&](std::size_t aPos) { while ((aPos < aSource.size()) && (aSource[aPos] == ' ')) ++aPos; return(aPos); };
 
-        posPtr = findStr(media, ctrlBlockBegin, posPtr);
-        if (posPtr == nPos)
-          break;
-          
-        endPtr = findMarkedBlock(media, posPtr, ctrlBlockBegin, ctrlBlockEnd, {}, {"\""});
-        if (endPtr == nPos) {
-          posPtr += ctrlBlockBegin.size();
-          continue;
-        }
+  while (posPtr < aSource.size()) {
+    char curChar = aSource[posPtr];
+
+    if (isTextDelim(curChar)) {
+      // text: skip to its end delimiter (escaped characters included), an open text is reported by the compiler
+      std::size_t endPtr = posPtr + 1;
+      while ((endPtr < aSource.size()) && (aSource[endPtr] != curChar))
+        endPtr += (aSource[endPtr] == escChar) ? 2 : 1;
+      if (endPtr >= aSource.size())
         break;
-      } else {
-        posPtr += getCP(aSource, posPtr, codePoint);
-      }
-    } 
-  } catch (std::exception &aExc) {
-    errorMsg = ERR_NO_CONFIG_END;
-    errorPos = startPtr;
-    return("");
-  }
-  
-  if (startPtr != nPos) {
-    // take out config from source
-    result = media.substr(posPtr, endPtr - posPtr + 1); 
-    aSource.erase(startPtr, endPtr - startPtr + 1);
-    return(result);
-  }
-  return(result);
+      posPtr = endPtr + 1;
+      continue;
+    }
 
+    if (aSource.compare(posPtr, 2, "//") == 0) {
+      // comment up to the end of the line
+      posPtr = aSource.find_first_of("\r\n", posPtr);
+      if (posPtr == nPos)
+        break;
+      continue;
+    }
+
+    if (aSource.compare(posPtr, ctrlConfig.size(), ctrlConfig) == 0) {
+      // % [=] { ... }
+      std::size_t startPtr = posPtr;
+      std::size_t blockPtr = skipBlanks(posPtr + ctrlConfig.size());
+      if ((blockPtr < aSource.size()) && (aSource[blockPtr] == '='))
+        blockPtr = skipBlanks(blockPtr + 1);
+      if (aSource.compare(blockPtr, ctrlBlockBegin.size(), ctrlBlockBegin) != 0) {
+        setError(ERR_INVALID_CONFIG + ", expected % = { ... }", startPtr, aSource);
+        return("");
+      }
+
+      std::size_t endPtr = nPos;
+      try {
+        endPtr = findMarkedBlock(media, blockPtr, ctrlBlockBegin, ctrlBlockEnd, {}, {"\""});
+      } catch (std::exception &aExc) {
+        endPtr = nPos;
+      }
+      if (endPtr == nPos) {
+        setError(ERR_NO_CONFIG_END, startPtr, aSource);
+        return("");
+      }
+
+      // take out config from source
+      std::string result = aSource.substr(blockPtr, endPtr - blockPtr + 1); 
+      aSource.erase(startPtr, endPtr - startPtr + 1);
+      return(result);
+    }
+
+    int len = getCPSize(aSource, posPtr);
+    posPtr += (len > 0) ? len : 1;
+  } 
+
+  return("");
 }
 
 
