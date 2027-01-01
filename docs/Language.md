@@ -140,6 +140,7 @@ matches the word 'test'<br><br>
 Any of the three delimiters '', "", `` can be used.
 To match text with double quotes, delimit it with single quotes.<br>
 example: ' it is no "surprise" '<br>
+A backslash escapes the delimiter and itself: `'isn\'t'` matches `isn't`, `"say \"hi\""` matches `say "hi"`, `'\\'` matches one backslash; any other backslash is part of the text: `'C:\temp'` matches `C:\temp` (since version 1.0.12).<br>
 
 special attributes: ~, like (similar words instead of the exact text)
 
@@ -400,6 +401,7 @@ like applies to text and names only; on any other operand it is a compile error 
 - <b>unless</b>                          : a condition for the text before the current match
   <pre>example: match ( unless 'honey ' 'bee' )</pre> 
   matches the word 'bee' if it is not preceded by 'honey '
+  unless only looks back, the text it matches may be the start of the next operand: find( unless letter 'v' digit ) finds 'v1' in 'ver v1' but not in 'xv1'; if the operand after unless is blocked, the whole sequence fails at that position, even if that operand has try
 
 - <b>like</b>                            : fuzzy match, words similar to the text (since version 1.0.12)<br>
 (use for text and names only)

@@ -1020,8 +1020,10 @@ isInline void TFScripal::multiParse(std::size_t &aLastPosPtr) {
 isInline bool TFScripal::posToText(TFOperand& aOpd, std::size_t aStartPtr, std::size_t aEndPtr) {
   std::string* textPart= &aOpd.text;
 
-  // like compares words, no exact text to look for
-  if (aOpd.attrs[SP_ATTR_NOT] || aOpd.attrs[SP_ATTR_LIKE]) 
+  // like compares words, no exact text to look for;
+  // try, unless, last and notlast: the match need not start with the text
+  if (aOpd.attrs[SP_ATTR_NOT] || aOpd.attrs[SP_ATTR_LIKE] || aOpd.attrs[SP_ATTR_TRY] || aOpd.attrs[SP_ATTR_UNLESS] ||
+      aOpd.attrs[SP_ATTR_LAST] || aOpd.attrs[SP_ATTR_NOTLAST]) 
     return(false);
 
   if (aEndPtr == nPos)

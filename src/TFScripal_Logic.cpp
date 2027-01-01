@@ -59,11 +59,11 @@ void TFScripal::matchOpd(TFOperand& aOpd, TFOperand& aParentOpd) {
     
   if (aOpd.saveState) {
     if (aOpd.attrs[SP_ATTR_UNLESS]) {
-      // set unless position
+      // remember where the match ends: an operand starting there is blocked (look-behind);
+      // the next operand starts at the same position, the text matched here may be part of it
       if (aOpd.hasMatch) 
         unlessPos.insert({posPtr, &aOpd});
-      else  
-        setPos(curPosPtr);
+      setPos(curPosPtr);
         
       addPosMatch(aOpd);  
       restoreState(curState, aOpd);
@@ -377,6 +377,10 @@ isInline  void TFScripal::matchLogical(TFOperand& aOpd) {
       bool unlessCase = false; 
       // did the previous operand (unless) match right before this position?
       if ((lastOpd != nullptr) && (unlessPos.count({posPtr, lastOpd}) > 0)) {
+        // blocked: the operand is not matched, so no state of an earlier position (a try that matched) may remain
+        curOpd.hasMatch = false;
+        curOpd.matchBegin = nPos;
+        curOpd.matchEnd = nPos;
         addNegMatch(posPtr, curOpd);
         unlessCase = true;
       }  
@@ -797,10 +801,12 @@ isInline uint16_t TFScripal::logicalEach(TFOperand& aOpd, TFOperand& aParentOpd)
       return(SP_NOMATCH | SP_BREAKOPD);
     } 
   } else {
-    ++aParentOpd.matchCount;
+    // unless is only a condition for the next operand, no match of its own
+    if (!aOpd.attrs[SP_ATTR_UNLESS])
+      ++aParentOpd.matchCount;
     if ((lastOpd) || (aParentOpd.emptyRun))
       // at least one match -> quit parent operand
-      return(SP_MATCH | SP_BREAKOPD);
+      return((aParentOpd.matchCount > 0) ? (SP_MATCH | SP_BREAKOPD) : (SP_NOMATCH | SP_BREAKOPD));
   }
   return(SP_CONTINUE);
 }

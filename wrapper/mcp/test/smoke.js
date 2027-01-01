@@ -306,6 +306,9 @@ async function main() {
     ["matchEnd find( <ipv4> ':' int[1,65535] ); loop", "10.0.0.1:8080 10.0.0.2:99999 1.2.3.4.5:80", ["10.0.0.1:8080"]],
     ["matchEnd find( <ip> ); loop", "a 10.0.0.1 b fe80::1 c std::vector", ["10.0.0.1", "fe80::1"]],
     ["matchEnd find( <isodate> ); loop", "2026-01-15, 2026-13-01", ["2026-01-15"]],
+    // unless looks back only, escapes (Scripal 1.0.12+)
+    ["matchEnd find( unless letter 'v' digit ); loop", "ver v1 xv2", ["v1"]],
+    ["matchEnd find( 'isn\\'t' ); loop", "Pretty dull, isn't it?", ["isn't"]],
   ];
   await check("like: similarity in the tag", async () => {
     const r = await call("scripal_match", { pattern: "matchEnd find( like 'Rechnung' ); loop", text: "die Rechnunq" });

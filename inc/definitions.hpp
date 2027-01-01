@@ -87,6 +87,11 @@ const std::string VERSION  = "1.0.12";
 // built-in templates for common searches: <email>, <url>, <ipv4>, <ipv6>, <ip>, <mac>, <uuid>, <isodate>, <time>,
 //   <isodatetime>, <hexcolor>, <semver>; a template of the same name from the user or a source replaces them
 // unless operands of several alternatives at the same position all count (only the last one did)
+// find with a first text operand with try or unless no longer jumps to that text (skipped matches)
+// unless is a look-behind only: the text it matches may start the next operand (unless letter 'v' never matched 'v'),
+//   an operand blocked by unless keeps no match of an earlier position (a failed try matched, wrong begin of region)
+// each no longer ends with an empty match when only an unless operand matched
+// escapes in texts: \' \" \` are the delimiter itself (only \\ worked), two escapes in a row (\'\') no longer end the text
 // V_1.0.11
 // config.setLocale works: built-in table of languages, system locales, error for unknown locales, no change of the
 //   program's locale (it changed nothing); JSON config key 'locale'; non-ASCII separators (U+00A0, U+2019) convert

@@ -1204,6 +1204,35 @@ void unitTestFixes() {
     checkFix("templates: " + test[0], (errorMsg == ERR_NONE) && (got == test[2]), got + " " + errorMsg);
     delete obj;
   }
+  for (auto &test : std::vector<std::array<std::string, 3>>{
+         // find with an optional first text (try, unless) does not jump to that text
+         {"matchEnd find( unless 'honey ' 'bee' ); loop", "bee, honey bee, bumble bee", "bee|bee"},
+         {"matchEnd find( try 'v' int[0,9] ); loop", "x 1 v2 3", "1|v2|3"},
+         // unless: the text it matches may be the start of the next operand (look-behind only)
+         {"matchEnd find( unless letter 'v' digit ); loop", "ver v1 xv2", "v1"},
+         {"matchEnd find( unless digit int[0,99] ); loop", "a1 23 x45", "23"},
+         {"matchEnd find( unless blank word ); loop", "hello world  foo", "hello"},
+         {"matchEnd find( unless 'x' repeat[1,@]( digit ) ); loop", "12x34 5", "12|4|5"},
+         {"matchEnd find( all (unless('unit ') 'test' letter)); reset; loop", "testa, main testb, unit tests", "testa|testb"},
+         // a blocked operand after unless keeps no match of an earlier position (a failed try, wrong region begin)
+         {"matchEnd find( unless letter try 'v' digit ); loop", "f x1 3 v4 xv5", "3|v4"},
+         {"matchEnd find( unless letter try 'v' embedded[0,@] '.' embedded[0,@] ); loop", "f x1.2 v1.3 2.5", "v1.3|2.5"},
+         {"matchEnd find( unless 'a' try 'b' 'c' ); loop", "abc bc ac c", "c|bc|c"},
+         // each: unless is no match of its own
+         {"matchEnd find( each( unless 'x' 'y' 'z' ) ); loop", "xyz yz ayz", "yz|yz"},
+         // escapes in texts: \' \" \` and \\, other backslashes stay
+         {"matchEnd find( 'isn\\'t' ); loop", "Pretty dull, isn't it?", "isn't"},
+         {"matchEnd find( 'a\\'\\'b' ); loop", "a''b", "a''b"},
+         {"matchEnd find( \"say \\\"hi\\\"\" ); loop", "say \"hi\"", "say \"hi\""},
+         {"matchEnd find( 'x\\\\\\'y' ); loop", "x\\'y", "x\\'y"},
+         {"matchEnd find( 'C:\\temp\\\\' ); loop", "C:\\temp\\", "C:\\temp\\"}}) {
+    clearError();
+    obj = new TFScripal(test[0]);
+    obj->match(test[1]);
+    std::string got = joinResults(obj);
+    checkFix("unless/try/escape: " + test[0], (errorMsg == ERR_NONE) && (got == test[2]), got + " " + errorMsg);
+    delete obj;
+  }
   {
     // a source or the user replaces a built-in template, clear and reset keep the built-ins
     clearError();

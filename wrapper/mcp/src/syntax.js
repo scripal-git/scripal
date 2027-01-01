@@ -33,6 +33,7 @@ A pattern is a small program run left to right over the text. Statements end wit
 
 ## Operands
 - 'text' "text" \`text\`   literal text           ~'text'  ignore case
+- 'isn\\'t'                 a backslash escapes the delimiter (\\' \\" \\\`) and itself (\\\\), other backslashes stay ('C:\\temp')
 - 380                      a number (as a whole word)
 - [1,200]                  any number in range (ints and decimals)
 - [1900,@]                 @ = infinity: every number from 1900 on

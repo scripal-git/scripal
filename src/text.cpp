@@ -422,7 +422,16 @@ void replacePart(std::string &aText, const std::string &aSearch, const std::stri
 // aText - string
 // ***************************************************************************
 void unescape(std::string &aText) {
- replacePart(aText, "\\\\", "\\");  
+  // one pass from the left: '\\' is one backslash, \' \" and \` the delimiter itself; any other backslash stays
+  std::string result;
+  result.reserve(aText.size());
+  for (std::size_t pos = 0; pos < aText.size(); ++pos) {
+    if ((aText[pos] == '\\') && (pos + 1 < aText.size()) &&
+        ((aText[pos + 1] == '\\') || (aText[pos + 1] == '\'') || (aText[pos + 1] == '"') || (aText[pos + 1] == '`'))) 
+      ++pos;
+    result += aText[pos];
+  }
+  aText = result;
 }
 
 // ***************************************************************************

@@ -1040,9 +1040,11 @@ std::size_t TFCompile::findText(std::size_t aPosStart, const std::string &aCtrlT
   pos += aCtrlText.size();
   while (!(pos >= source.size())) {
     if (source[pos] == escChar) {
-      // move ahead two characters
+      // move ahead two characters, the next one may be an escape again
       pos += sizeof(escChar);
-      pos += getCPSize(source, pos);
+      if (pos < source.size())
+        pos += getCPSize(source, pos);
+      continue;
     }
 
     if (source.substr(pos, aCtrlText.size()) == aCtrlText) {
