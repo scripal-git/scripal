@@ -1158,6 +1158,73 @@ void unitTestFixes() {
   }
   clearError();
 
+  // built-in templates: valid values found, invalid ones and parts of longer tokens not
+  for (auto &test : std::vector<std::array<std::string, 3>>{
+         {"ipv4", "1.2.3.4, 10.0.0.255; no 1.2.3.4.5 25.1.2.3.4 999.1.1.1 10.0.0.256 1.2.3 a1.2.3.4 1.2.3.4b x.1.2.3.4 end 192.168.0.1.",
+          "1.2.3.4|10.0.0.255|192.168.0.1"},
+         {"ipv6", "a 2001:0db8:85a3:0000:0000:8a2e:0370:7334 b 2001:db8::1 c ::1 d fe80::1%eth0 e std::vector f std::abc h 12:30 "
+                  "i ::ffff:192.0.2.1 j :: k ff02::1:2 l Class::def n 64:ff9b::192.0.2.33",
+          "2001:0db8:85a3:0000:0000:8a2e:0370:7334|2001:db8::1|::1|fe80::1|::ffff:192.0.2.1|::|ff02::1:2|64:ff9b::192.0.2.33"},
+         {"ip", "a 10.0.0.1 b fe80::1 c 1.2.3.4.5 d 2001:db8::1:2", "10.0.0.1|fe80::1|2001:db8::1:2"},
+         {"email", "mail john.doe+x@mail.example.com, bad@ or a@b, ok@x.de. \xc3\x9c" "mlaut@b\xc3\xbc" "cher.de x@y-z.co.uk@",
+          "john.doe+x@mail.example.com|ok@x.de|\xc3\x9c" "mlaut@b\xc3\xbc" "cher.de"},
+         {"url", "see https://example.com/a/b?x=1&y=2#top. Or (http://localhost:8080/path), ftp://files.x.org/f.txt, HTTPS://A.B; x",
+          "https://example.com/a/b?x=1&y=2#top|http://localhost:8080/path|ftp://files.x.org/f.txt|HTTPS://A.B"},
+         {"mac", "a 00:1A:2b:3C:4d:5E b 00-1a-2b-3c-4d-5e c 00:1a:2b:3c:4d d 00:1a:2b:3c:4d:5e:6f e 00:1a-2b:3c:4d:5e f g0:1a:2b:3c:4d:5e",
+          "00:1A:2b:3C:4d:5E|00-1a-2b-3c-4d-5e"},
+         {"uuid", "a 123e4567-e89b-12d3-a456-426614174000 b {550E8400-E29B-41D4-A716-446655440000} c 123e4567-e89b-12d3-a456-42661417400 "
+                  "d 123e4567-e89b-12d3-a456-4266141740001", "123e4567-e89b-12d3-a456-426614174000|550E8400-E29B-41D4-A716-446655440000"},
+         {"isodate", "a 2026-01-15 b 2026-13-01 c 2026-1-5 e 12026-01-15 f 2026-01-15-3 g 1999-12-31. i 0999-01-01", "2026-01-15|1999-12-31"},
+         {"time", "a 10:30 b 23:59:59 c 24:00 d 10:30:00.123 e 7:05 f 10:60 h 1:2:3 i 12:30:45:11 j 123:45",
+          "10:30|23:59:59|10:30:00.123|7:05"},
+         {"isodatetime", "a 2026-01-15T10:30:00Z b 2026-01-15 10:30 c 2026-01-15T10:30:00.5+01:00 d 2026-01-15T25:00 f 2026-01-15",
+          "2026-01-15T10:30:00Z|2026-01-15 10:30|2026-01-15T10:30:00.5+01:00"},
+         {"hexcolor", "a #fff b #FFAA00 c #12345678 d #abcd e #abcde f #ggg g #1234567", "#fff|#FFAA00|#12345678|#abcd"},
+         {"semver", "a 1.2.3 b v2.0.0-rc.1+build.5 c 1.2 d 1.2.3.4 e 10.20.30-alpha f x1.2.3", "1.2.3|v2.0.0-rc.1+build.5|10.20.30-alpha"}}) {
+    clearError();
+    obj = new TFScripal("matchEnd find( <" + test[0] + "> ); loop");
+    obj->match(test[1]);
+    std::string got = joinResults(obj);
+    checkFix("template <" + test[0] + ">", (errorMsg == ERR_NONE) && (got == test[2]), got + " " + errorMsg);
+    delete obj;
+  }
+  for (auto &test : std::vector<std::array<std::string, 3>>{
+         // in sequences, alternatives, with tags and like, the name case insensitive
+         {"matchEnd find( 'IP: ' <ipv4> ); loop", "IP: 10.0.0.1, IP: 1.2.3.4.5", "IP: 10.0.0.1"},
+         {"matchEnd find( <ipv4> ':' int[1,65535] ); loop", "10.0.0.1:8080 10.0.0.2:99999", "10.0.0.1:8080"},
+         {"matchEnd find( any( <email> <url> ) ); loop", "mail a@b.de or see https://x.org/p.", "a@b.de|https://x.org/p"},
+         {"matchEnd find( < IPv4 > ); loop", "host 8.8.8.8", "8.8.8.8"},
+         {"matchEnd find( like 'Rechnung' blank 'vom' blank <isodate> ); loop", "Rechnunq vom 2026-01-15", "Rechnunq vom 2026-01-15"},
+         // unless operands of several alternatives at the same position (only the last one counted)
+         {"matchEnd find( any( all( unless 'x' 'a' ) all( unless 'x' 'b' ) ) ); loop", "xa a xb b", "a|b"}}) {
+    clearError();
+    obj = new TFScripal(test[0]);
+    obj->match(test[1]);
+    std::string got = joinResults(obj);
+    checkFix("templates: " + test[0], (errorMsg == ERR_NONE) && (got == test[2]), got + " " + errorMsg);
+    delete obj;
+  }
+  {
+    // a source or the user replaces a built-in template, clear and reset keep the built-ins
+    clearError();
+    templates.clear("email");
+    obj = new TFScripal("< email = { 'MAIL' } >\nmatchEnd find( <email> ); loop");
+    obj->match("a@b.de MAIL");
+    std::string got = joinResults(obj);
+    checkFix("templates: a source replaces the built-in <email>", (errorMsg == ERR_NONE) && (got == "MAIL"), got + " " + errorMsg);
+    delete obj;
+    templates.clear("email");
+    obj = new TFScripal("matchEnd find( <email> ); loop");
+    obj->match("a@b.de MAIL");
+    got = joinResults(obj);
+    checkFix("templates: clear brings the built-in <email> back", got == "a@b.de", got);
+    delete obj;
+    checkFix("templates: toJSON of a built-in name, not in \"all\"",
+             (templates.toJSON({"ipv4"}).find("embedded[0,255]") != std::string::npos) &&
+             (templates.toJSON({"all"}).find("\"ipv4\"") == std::string::npos), templates.toJSON({"ipv4"}));
+    clearError();
+  }
+
   // compile errors
   for (auto &test : std::vector<std::pair<std::string, std::string>>{
          {"% = { \"likeMin\": 0.6 \nmatchEnd find( [1,10] ); loop", ERR_NO_CONFIG_END},

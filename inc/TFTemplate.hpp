@@ -31,6 +31,9 @@ class TFTemplate {
 
 extern TFTemplate templates;
 
+// built-in templates (email, url, ipv4, ipv6, ip, mac, uuid, isodate, time, isodatetime, hexcolor, semver)
+const std::map<std::string, std::string> &builtinTemplates();
+
 }; // end of namespace
 
 #endif

@@ -490,6 +490,33 @@ arguments may be any part of the source, also attribute values:
 matchEnd find( < fuzzy {'Rechnung'}{0.7} > ); loop</pre>
 finds words similar to 'Rechnung' with a similarity of at least 0.7 (template calls with arguments work anywhere in the source since version 1.0.12)
 
+### built-in templates
+
+Scripal has templates for common searches (since version 1.0.12). Use them like your own templates, the name is case insensitive:
+<pre>matchEnd find( < email > ); loop
+matchEnd find( any( <ipv4> <url> ) ); loop
+matchEnd find( 'IP: ' <ipv4> ':' int[1,65535] ); loop</pre>
+
+| template | finds | examples | not found |
+|---|---|---|---|
+| `<email>` | e-mail addresses, also with non-ASCII letters (a practical form, not every RFC 5322 address) | `john.doe+x@mail.example.com`, `Ümlaut@bücher.de` | `a@b`, `bad@` |
+| `<url>` | http, https and ftp URLs with host, port, path, query and fragment; a '.', ',', ')' ... at the end belongs to the sentence | `https://example.com/a?x=1#top`, `http://localhost:8080/p` | the last ')' of `.../Foo_(bar)` |
+| `<ipv4>` | IPv4 addresses, each part 0..255 | `192.168.0.1` | `1.2.3.4.5`, `10.0.0.256`, `a1.2.3.4` |
+| `<ipv6>` | IPv6 addresses: full, compressed with '::', with an IPv4 part | `2001:db8::1`, `::1`, `::ffff:192.0.2.1` | `std::vector`, `Class::def`, `12:30` |
+| `<ip>` | `<ipv4>` or `<ipv6>` | `10.0.0.1`, `fe80::1` | |
+| `<mac>` | MAC addresses with ':' or '-' | `00:1A:2b:3C:4d:5E`, `00-1a-2b-3c-4d-5e` | 5 or 7 groups, mixed separators |
+| `<uuid>` | UUIDs (8-4-4-4-12 hex digits), any case | `123e4567-e89b-12d3-a456-426614174000` | a shorter or longer last group |
+| `<isodate>` | ISO dates yyyy-mm-dd, year 1000..9999, month 1..12, day 1..31 | `2026-01-15` | `2026-13-01`, `2026-1-5`, `12026-01-15` |
+| `<time>` | times h:mm, hh:mm, hh:mm:ss, hh:mm:ss.fraction, hours 0..23 | `7:05`, `23:59:59`, `10:30:00.123` | `24:00`, `10:60`, `12:30:45:11` |
+| `<isodatetime>` | ISO date and time with 'T' or a space, optional zone Z, +hh:mm, -hhmm | `2026-01-15T10:30:00Z`, `2026-01-15 10:30` | `2026-01-15T25:00` |
+| `<hexcolor>` | colors #rgb, #rgba, #rrggbb, #rrggbbaa | `#fff`, `#FFAA00` | `#abcde`, `#ggg` |
+| `<semver>` | semantic versions with pre-release and build, optional 'v' | `1.2.3`, `v2.0.0-rc.1+build.5` | `1.2`, `1.2.3.4` |
+
+- a value is not found as a part of a longer one: `<ipv4>` finds nothing in `1.2.3.4.5`, `<isodate>` nothing in `12026-01-15`
+- the checks are of the form, not of the meaning: `<isodate>` finds `2026-02-31`, `<email>` does not know whether a domain exists
+- limits: `<ipv6>` finds the last 8 groups of a longer colon chain (`1:2:...:9`) and skips addresses like `1::1` (a group of one digit before '::', else `x::y` in program code would be found); `<semver>` finds `v1.2.3` in `abcv1.2.3`
+- a template of the same name that you define (`< email = { ... } >`, templates.set) is used instead of the built-in one; after templates.clear / reset the built-in one is used again; templates.toJSON with the name shows the source of a built-in template ("all" lists your own templates only)
+
 ## configuration
 
 The configuration can be set with special methods. The configuration is bound to a thread: all Scripal objects in a thread share the same configuration.

@@ -22,6 +22,59 @@
 namespace Scripal {
 
 // ****************************************************************************
+// built-in templates for common searches (since version 1.0.12), read-only; a template
+// of the same name set by the user or defined in a source is used instead
+// each template is one operand (all/any), so it works in find, any, repeat ...
+// guards: 'unless x' before (x must not match where the value itself starts), 'any( eot !any(..) )' after
+// return - name (lower case) -> source
+// ****************************************************************************
+const std::map<std::string, std::string> &builtinTemplates() {
+  static const std::map<std::string, std::string> builtins = []() {
+    const std::string hex = "hex digit";
+    const std::string d2 = "repeat[2]( digit )";
+    const std::string h16 = "repeat[1,4]( " + hex + " )";
+    const std::string h2 = "repeat[2]( " + hex + " )";
+    const std::string noHexLetter = "all( !( " + hex + " ) letter )";
+    const std::string label = "all( any( letter digit ) repeat[0,62]( any( letter digit '-' ) ) )";
+    const std::string ipv4Core = "embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] '.' embedded[0,255]";
+    const std::string id = "repeat[1,@]( any( letter digit '-' ) )";
+    const std::string dateCore = "embedded[1000,9999] '-' isNumber[1,12]( " + d2 + " ) '-' isNumber[1,31]( " + d2 + " )";
+    const std::string timeCore = "embedded[0,23] ':' isNumber[0,59]( " + d2 + " ) try all( ':' isNumber[0,60]( " + d2 +
+                                 " ) try all( '.' repeat[1,9]( digit ) ) )";
+    const std::string pathChar = "any( letter digit '-' '_' '~' '/' '#' '[' ']' '@' '$' '&' '*' '+' '=' '%' \"'\" )";
+    const std::string punct = "any( '.' ',' ';' ':' '!' '?' '(' ')' )";
+    const std::string semCore = "embedded[0,@] '.' embedded[0,@] '.' embedded[0,@] try all( '-' " + id + " repeat[0,@]( '.' " + id + " ) ) "
+                                "try all( '+' " + id + " repeat[0,@]( '.' " + id + " ) ) any( eot !any( letter digit all( '.' digit ) ) )";
+
+    std::map<std::string, std::string> result;
+    result["ipv4"] = "all( unless any( letter '.' ) " + ipv4Core + " any( eot !any( all( '.' digit ) letter digit ) ) )";
+    const std::string right6 = "any( all( repeat[0,5]( " + h16 + " ':' ) " + ipv4Core + " ) all( " + h16 + " repeat[0,6]( ':' " + h16 + " ) ) )";
+    result["ipv6"] = "all( unless any( " + noHexLetter + " '.' all( any( letter digit ) test '::' ) ) "
+                     "any( all( repeat[7]( " + h16 + " ':' ) " + h16 + " ) all( repeat[6]( " + h16 + " ':' ) " + ipv4Core + " ) "
+                     "all( any( all( repeat[1,7]( " + h16 + " ':' ) ':' ) '::' ) try " + right6 + " ) ) "
+                     "any( eot !any( letter digit ':' all( '.' digit ) ) ) )";
+    result["ip"] = "any( " + result["ipv4"] + " " + result["ipv6"] + " )";
+    result["email"] = "all( repeat[1,64]( any( letter digit '.' '_' '-' '+' '%' ) ) '@' " + label + " repeat[1,10]( '.' " + label + " ) "
+                      "any( eot !any( letter digit '_' '@' all( '.' any( letter digit ) ) ) ) )";
+    result["url"] = "all( any( ~'https://' ~'http://' ~'ftp://' ) " + label + " repeat[0,10]( '.' " + label + " ) try all( ':' int[1,65535] ) "
+                    "repeat[0,@]( any( " + pathChar + " all( " + punct + " test " + pathChar + " ) ) ) )";
+    result["mac"] = "all( unless any( " + noHexLetter + " ':' '-' '.' ) any( all( " + h2 + " repeat[5]( ':' " + h2 + " ) ) all( " + h2 +
+                    " repeat[5]( '-' " + h2 + " ) ) ) any( eot !any( letter digit ':' '-' ) ) )";
+    result["uuid"] = "all( unless any( " + noHexLetter + " '-' ) repeat[8]( " + hex + " ) '-' repeat[4]( " + hex + " ) '-' repeat[4]( " + hex +
+                     " ) '-' repeat[4]( " + hex + " ) '-' repeat[12]( " + hex + " ) any( eot !any( letter digit '-' ) ) )";
+    result["isodate"] = "all( unless any( letter '.' '/' ) " + dateCore + " any( eot !any( digit all( any( '-' '.' '/' ) digit ) ) ) )";
+    result["time"] = "all( unless any( ':' '.' ) " + timeCore + " any( eot !any( digit all( ':' digit ) ) ) )";
+    result["isodatetime"] = "all( unless any( letter '.' '/' ) " + dateCore + " any( ~'T' ' ' ) " + timeCore +
+                            " try any( ~'Z' all( any( '+' '-' ) " + d2 + " try ':' " + d2 + " ) ) any( eot !any( letter digit all( ':' digit ) ) ) )";
+    result["hexcolor"] = "all( '#' any( repeat[8]( " + hex + " ) repeat[6]( " + hex + " ) repeat[4]( " + hex + " ) repeat[3]( " + hex +
+                         " ) ) any( eot !any( letter digit ) ) )";
+    result["semver"] = "any( all( ~'v' " + semCore + " ) all( unless any( letter '.' ) " + semCore + " ) )";
+    return(result);
+  }();
+  return(builtins);
+}
+
+// ****************************************************************************
 // get a template by name
 // aName - template name
 // return source
@@ -29,11 +82,16 @@ namespace Scripal {
 std::string TFTemplate::get(const std::string &aName) {
   std::string result = "";
   LOCK_TEMPS
-  try {
-    result = sources.at(trimText(lowerText(aName)));
-  } catch (std::exception &aExc) {
-    result = "";
-  }  
+  std::string name = trimText(lowerText(aName));
+  auto item = sources.find(name);
+  if (item != sources.end()) {
+    result = item->second;
+  } else {
+    // built-in template
+    auto builtin = builtinTemplates().find(name);
+    if (builtin != builtinTemplates().end())
+      result = builtin->second;
+  }
   UNLOCK_TEMPS
   return(result);
 }
@@ -51,7 +109,8 @@ bool TFTemplate::set(const std::string &aName,const std::string &aSource) {
   };  
   LOCK_TEMPS
 
-  if (sources.find(lowerText(aName)) != sources.end()) {
+  // a built-in template of the same name is replaced, a user template is not
+  if (sources.find(trimText(lowerText(aName))) != sources.end()) {
     setError(ERR_DUPLICATE_TEMPLATE + ", '" + aName + "'");
     UNLOCK_TEMPS
     return(false);
@@ -401,9 +460,11 @@ std::string TFTemplate::toJSON(std::vector<std::string> aVec) {
       cJSON->set(it->first,  it->second);
     };
   } else {
+    // named templates, also built-in ones ("all" holds the user's templates only)
     for (auto &it : aVec) {
-      if (sources.find(it) != sources.end())
-        cJSON->set(it, get(it));
+      std::string source = get(it);
+      if (source != "")
+        cJSON->set(it, source);
     }
   }
 

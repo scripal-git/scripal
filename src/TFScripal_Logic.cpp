@@ -61,7 +61,7 @@ void TFScripal::matchOpd(TFOperand& aOpd, TFOperand& aParentOpd) {
     if (aOpd.attrs[SP_ATTR_UNLESS]) {
       // set unless position
       if (aOpd.hasMatch) 
-        unlessPos[posPtr] = &aOpd;
+        unlessPos.insert({posPtr, &aOpd});
       else  
         setPos(curPosPtr);
         
@@ -375,13 +375,10 @@ isInline  void TFScripal::matchLogical(TFOperand& aOpd) {
       inSubOpd = true; 
     
       bool unlessCase = false; 
-      std::map<std::size_t, TFOperand*>::iterator search;
-      // is posPtr position set by previous operand?
-      if ((search = unlessPos.find(posPtr)) != unlessPos.end()) {
-        if (search->second == lastOpd) {
-          addNegMatch(posPtr, curOpd);
-          unlessCase = true;
-        }  
+      // did the previous operand (unless) match right before this position?
+      if ((lastOpd != nullptr) && (unlessPos.count({posPtr, lastOpd}) > 0)) {
+        addNegMatch(posPtr, curOpd);
+        unlessCase = true;
       }  
 
       // does the operand start directly after the match of the previous operand?

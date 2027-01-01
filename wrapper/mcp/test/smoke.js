@@ -300,6 +300,12 @@ async function main() {
      ["Rechnunq Nr. 4711", "Rechnung Nr. 12345"]],
     ["matchEnd find( like[0.8,0.99] 'Rechnung' ); loop", "Rechnung Rechnunq", ["Rechnunq"]],
     ["matchEnd find( like 'New York' ); loop", "new  york, Newark", ["new  york"]],
+    // built-in templates (Scripal 1.0.12+)
+    ["matchEnd find( any( <email> <url> ) ); loop", "mail a@b.de or see https://x.org/p.", ["a@b.de", "https://x.org/p"]],
+    ["matchEnd find( <email> ); loop", "john.doe+x@mail.example.com, bad@ or a@b", ["john.doe+x@mail.example.com"]],
+    ["matchEnd find( <ipv4> ':' int[1,65535] ); loop", "10.0.0.1:8080 10.0.0.2:99999 1.2.3.4.5:80", ["10.0.0.1:8080"]],
+    ["matchEnd find( <ip> ); loop", "a 10.0.0.1 b fe80::1 c std::vector", ["10.0.0.1", "fe80::1"]],
+    ["matchEnd find( <isodate> ); loop", "2026-01-15, 2026-13-01", ["2026-01-15"]],
   ];
   await check("like: similarity in the tag", async () => {
     const r = await call("scripal_match", { pattern: "matchEnd find( like 'Rechnung' ); loop", text: "die Rechnunq" });

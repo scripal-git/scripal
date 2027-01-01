@@ -124,6 +124,11 @@ finds 'Rechnung Nr. 12345' and the OCR error 'Rechnunq Nr. 4711', but not 'Mahnu
 <pre>matchEnd find( like[0.7] 'Rechnung' ); loop</pre>
 sets the minimum similarity to 0.7 (default 0.8, config value likeMin), like[0.8,0.99] finds similar words but not the word itself, like 'New York' compares two words, see the attribute [like](/docs/Language.md#operand-attributes)
 
+common values come as built-in templates: email, url, ipv4, ipv6, ip, mac, uuid, isodate, time, isodatetime, hexcolor, semver
+
+<pre>matchEnd find( any( <email> <url> ) ); loop</pre>
+finds all e-mail addresses and URLs, see [built-in templates](/docs/Language.md#built-in-templates)
+
 for more information see [Scripal language](/docs/Language.md) 
 
 ## nearest match

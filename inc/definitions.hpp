@@ -84,6 +84,9 @@ const std::string VERSION  = "1.0.12";
 // a name set again (e.g. in a loop) holds the latest value (the first one was used, the list grew per loop)
 // '%' in a text or a comment is no inline config: find( '%' ) crashed (std::out_of_range); a config without '}' or a
 //   '%' without '{' is a compile error (was lost), '=' in '% = { ... }' is optional
+// built-in templates for common searches: <email>, <url>, <ipv4>, <ipv6>, <ip>, <mac>, <uuid>, <isodate>, <time>,
+//   <isodatetime>, <hexcolor>, <semver>; a template of the same name from the user or a source replaces them
+// unless operands of several alternatives at the same position all count (only the last one did)
 // V_1.0.11
 // config.setLocale works: built-in table of languages, system locales, error for unknown locales, no change of the
 //   program's locale (it changed nothing); JSON config key 'locale'; non-ASCII separators (U+00A0, U+2019) convert

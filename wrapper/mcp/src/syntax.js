@@ -71,6 +71,10 @@ like 'x' / like[min] 'x' / like[min,max] 'x' (similar words, see Operands)
 ## Templates (reusable fragments, like macros)
     < road = { any( ~'street' ~'avenue' ~'road' ) } >
     matchEnd find( int[1,99999] blank word blank < road > ); loop
+built-in templates (1.0.12+): <email> <url> <ipv4> <ipv6> <ip> <mac> <uuid> <isodate> (yyyy-mm-dd)
+<time> (h:mm[:ss[.f]]) <isodatetime> <hexcolor> <semver>; not found inside a longer value (1.2.3.4.5),
+form only (2026-02-31 is found); a template of the same name you define replaces the built-in one
+    matchEnd find( any( <email> <url> ) ); loop
 
 ## Inline configuration (first line of the pattern)
     % = { "locale": "de" }
@@ -83,6 +87,8 @@ minimum similarity of like: % = { "likeMin": 0.7 }; algorithm: % = { "patternNea
 - any numbers 1..200 (incl. 7.5)  matchEnd find( [1,200] ); loop
 - negative range ................ matchEnd find( int[-100,-10] ); loop
 - numbers after a prefix (A17) .. matchEnd find( embedded[0,9999] ); loop
+- e-mail addresses ............. matchEnd find( <email> ); loop
+- IPv4 with a port .............. matchEnd find( <ipv4> ':' int[1,65535] ); loop
 - hex 0001..ff00 in 0x01e6 ...... matchEnd find( embedded hex[1,ff00] ); loop
 - IDs ATX-4-103..ATX-4-206 ...... matchEnd find( 'ATX-4-' int[103,206] ); loop
 - IPv4 addresses ................ matchEnd find( embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] ); loop
