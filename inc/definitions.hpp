@@ -76,7 +76,8 @@ const std::string VERSION  = "1.0.11";
 // a decimal point without a digit after it is not part of the number: '5.' is 5, replace keeps the period
 // '.' between digits more than once ('1.2.3', '192.168.0.1', '31.12.2026') is no number (were 1.2, 192.168),
 //   unless it is a valid thousands grouping ('12.345.678' with thousandsSep '.')
-// ',' between digits more than once is a list ('0,100,55' is 0, 100, 55, also with decimalPoint ','), no leading zero
+// ',' between digits more than once is a list ('0,100,55' is 0, 100, 55, also with decimalPoint ','), unless the
+//   whole run is a valid thousands grouping ('10,200,300'); '40' in '20,40,675' was lost as 40675; no leading zero
 //   in a thousands grouping ('0,100' is 0 and 100); a sign after a decimal point starts a number ('-900' in '3.6.-900')
 // prefixes: '0x1F', '0o17', '0b101' are no decimal numbers (were 0); hex, oct and bin accept their own prefix
 // scientific notation: '1e5', '2.5E-3', '1.5e+10' are numbers (1e5 was 1), also as range bounds ([1e2,2e2])

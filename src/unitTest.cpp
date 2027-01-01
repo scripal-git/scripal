@@ -1024,7 +1024,13 @@ void unitTestFixes() {
          {"% = { \"decimalPoint\": \",\", \"thousandsSep\": \".\" }\nmatchEnd find( [@,@] ); loop", "1,2,3 1,25, 3 12.345.678 0.500", "1|2|3|1,25|3|12.345.678|0|500"},
          {"% = { \"decimalPoint\": \",\", \"thousandsSep\": \".\" }\nmatchEnd find( [@,@] ); loop", "1.2.3 31.12.2026 192.168.0.1", ""},
          {"% = { \"decimalPoint\": \",\", \"thousandsSep\": \".\" }\nmatchEnd find( embedded[1900,2099] ); loop", "31.12.2026", "2026"},
-         {"matchEnd find( [@,@] ); loop", "5.-3 3.6.-900", "5|-3|3.6|-900"}}) {
+         {"matchEnd find( [@,@] ); loop", "5.-3 3.6.-900", "5|-3|3.6|-900"},
+         // a run is one number only if it is a valid thousands grouping as a whole, else a list
+         {"matchEnd find( [-500,500] ); loop", "3.6,-900,20,40,675,0,100,55,501", "3.6|20|40|0|100|55"},
+         {"matchEnd find( [@,@] ); loop", "3.6,-900,20,40,675,0,100,55,501", "3.6|-900|20|40|675|0|100|55|501"},
+         {"matchEnd find( [@,@] ); loop", "1,234,567 10,200,300 1,234,5 40,675 1,234,567.5", "1,234,567|10,200,300|1|234|5|40,675|1,234,567.5"},
+         {"matchEnd find( [0,1000] ); loop", "1,234,567 20,40,675", "20|40|675"},
+         {"% = { \"decimalPoint\": \",\", \"thousandsSep\": \".\" }\nmatchEnd find( [@,@] ); loop", "3.6,-900,20,40,675,0,100,55,501", "3|6|-900|20|40|675|0|100|55|501"}}) {
     clearError();
     obj = new TFScripal(test[0]);
     obj->match(test[1]);

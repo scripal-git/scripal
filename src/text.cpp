@@ -1498,8 +1498,10 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
       }    
       // a group after a thousands separator belongs to the number before it ('567' in '1,234,567'),
       // an embedded number may be any group of digits
+      // (not in a list: '675' in '20,40,675,0' is a number of its own)
       if (!aAttrs[SP_ATTR_EMBEDDED] && (codePoint == cfg.thousandsSep) && isThousandsGroup(aText, index, aAttrs) &&
-          isGroupBefore(aText, curPos, aAttrs))
+          isGroupBefore(aText, curPos, aAttrs) &&
+          !((separatedRun(aText, index, cfg.thousandsSep, aAttrs, runFirst) >= 2) && !isGroupedRun(aText, runFirst, cfg.thousandsSep, aAttrs)))
         return(nPos);
       if (!aNoSign && ((codePoint == cfg.posSign) || (codePoint == cfg.negSign))) {
         // a sign belongs to the number ('-5' is -5, not 5) unless a digit is before it ('3-5'),
@@ -1649,6 +1651,16 @@ std::size_t findNumber(TFAccess &aText, std::size_t aIndex, bool aStrict, bool a
         return(nPos);
       if (index == aIndex) 
         return(nPos);
+
+      // digit groups joined by the separator more than once are one number only if the whole run is a
+      // valid thousands grouping ('1,234,567', '10,200,300'), else a list: '20,40,675,0' is 20, 40, 675, 0
+      {
+        std::size_t after = getNextCP(aText, index);
+        if ((after != nPos) && (after < aText.size()) && isDigit(getCP(aText, after), aAttrs) &&
+            (separatedRun(aText, after, cfg.thousandsSep, aAttrs, runFirst) >= 2) &&
+            !isGroupedRun(aText, runFirst, cfg.thousandsSep, aAttrs))
+          break;
+      }
 
       // strict grouping: 1 to 3 digits before the first separator, exactly 3 between separators,
       // exactly 3 digits after it, none after the decimal point; otherwise the number ends here

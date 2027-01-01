@@ -181,7 +181,9 @@ The examples use the default configuration (decimalPoint '.', thousandsSep ','),
 | `1,5` | 1, 5 | 1.5 | an invalid group ends the number before the separator |
 | `0,100` | 0, 100 | 0.1 | no leading zero in a thousands grouping (since 1.0.11) |
 | `1,2,3`, `0,100,55` | 1, 2, 3 / 0, 100, 55 | 1, 2, 3 / 0, 100, 55 | ',' between digits more than once: a list, each part is a number (since 1.0.11) |
-| `10,200,300` | 10200300 | 10, 200, 300 | a valid thousands grouping wins over a list |
+| `10,200,300` | 10200300 | 10, 200, 300 | a run that is a valid thousands grouping as a whole is one number |
+| `20,40,675,0,100` | 20, 40, 675, 0, 100 | 20, 40, 675, 0, 100 | a run that is no valid thousands grouping as a whole is a list, also if a part like `40,675` looks like one (since 1.0.11) |
+| `40,675` | 40675 | 40.675 | one separator alone: a number |
 | `12.345.678` | no number | 12345678 | valid thousands grouping with '.' |
 | `1.2.3`, `192.168.0.1`, `31.12.2026` | no number | no number | '.' between digits more than once: a version, IP address or date (since 1.0.11) |
 | `Price is 5.` | 5 | 5 | a decimal point without a digit after it ends the sentence (since 1.0.11) |
@@ -193,7 +195,7 @@ The examples use the default configuration (decimalPoint '.', thousandsSep ','),
 
 Special cases:
 - **Dates and versions:** to find the parts of '31.12.2026', '1.2.3' or '192.168.0.1', use embedded: `embedded[1900,2099]` finds 2026 in '31.12.2026', `embedded[0,255] '.' embedded[0,255] '.' embedded[0,255] '.' embedded[0,255]` finds IP addresses.
-- **Lists without spaces:** '1,2,3' is a list in both configurations. In the default configuration, a list whose parts form a valid thousands grouping is one number: '10,200,300' is 10200300; write lists with a space after the comma ('10, 200, 300') to be sure. In the German configuration, a number with one decimal comma is a decimal number: '0,100' is 0.1.
+- **Lists without spaces:** digit groups joined by ',' more than once are checked as a whole. In the default configuration the run is one number only if it is a valid thousands grouping as a whole ('1,234,567', '10,200,300'), otherwise it is a list: '3.6,-900,20,40,675,0,100' gives 3.6, -900, 20, 40, 675, 0, 100, and '1,234,5' gives 1, 234, 5. In the German configuration every such run is a list. A single separator says nothing about a list: '40,675' is 40675 (default) or 40.675 (German). Write lists with a space after the comma ('10, 200, 300') to be sure.
 - **The sentence end:** in 'Version 1.2. Next', 1.2 is found (default configuration), the period ends the sentence.
 - **Groups of a number** are not numbers of their own: [0,1000] finds nothing in '1,234,567' (default) or '1.234.567' (German).
 - **embedded** numbers are digits anywhere and ignore all of these rules: embedded[0,1000] finds 3, 6, 900 in '3.6.-900' (with a negative range like embedded[@,@] the sign counts: -900), embedded finds 31, 12, 2026 in '31.12.2026' and embedded hex finds 1F in '0x1F'.
