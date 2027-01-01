@@ -477,6 +477,7 @@ the entire expression matches an address like
   
 define a template in the source with  
 <pre>< name = { code } ></pre>
+a definition is on one line; a template in a comment is neither defined nor called
 
 templates may have arguments 
 <pre> <1> <2> ..</pre>

@@ -208,7 +208,7 @@ void TFTemplate::read(std::string &aSource) {
 // ****************************************************************************
 std::array<std::size_t, 2> TFTemplate::getBlock(const std::string &aSource, std::size_t aIndex, char32_t aStartCP, char32_t aEndCP, std::vector<char32_t> aFinalCP) {
   std::size_t posPtr = aIndex;
-  char32_t codePoint = 0, lastCodePoint = 0, textPoint = 0;
+  char32_t codePoint = 0, textPoint = 0;
   int blockLevel = 0;
   bool textOpen = false;
   std::array<std::size_t, 2> result = {nPos, nPos};
@@ -218,37 +218,50 @@ std::array<std::size_t, 2> TFTemplate::getBlock(const std::string &aSource, std:
   while (posPtr < aSource.size()) {
     int len = getCP(aSource, posPtr, codePoint);
 
-    bool cont = false;
-
-    // text block starts/ends?
-    int index = findIdentifier(SP_GRAMMAR_CTRL, toString(codePoint));
-    if (index != -1) {
-      if (identifiers[index].codeID == SP_CTRL_TEXT) {
-        if (lastCodePoint != escChar) {
-          if (!textOpen) textOpen = true; else textOpen = false;
-          cont = true; 
-        }
-      };
-    };
- 
     if (textOpen) {
-      // ingnore anything in open text, unless aStartCP/aEndCP is escaped
-      if ((lastCodePoint == escChar) && ((codePoint == aStartCP) || (codePoint == aEndCP)))
-        cont = false;
-      else
-        cont = true;
-    } else if ((blockLevel == 0) && (codePoint != aStartCP)) {
-      // no block start= continue
-      cont = true;
+      if (codePoint == escChar) {
+        // an escaped aStartCP/aEndCP in a text is processed, any other escaped code point is skipped
+        char32_t nextCP = 0;
+        int nextLen = (posPtr + len < aSource.size()) ? getCP(aSource, posPtr + len, nextCP) : 0;
+        if ((nextLen == 0) || ((nextCP != aStartCP) && (nextCP != aEndCP))) {
+          posPtr += len + nextLen;
+          continue;
+        }
+        posPtr += len;
+        codePoint = nextCP;
+        len = nextLen;
+      } else {
+        // only the delimiter that opened the text ends it
+        if (codePoint == textPoint)
+          textOpen = false;
+        posPtr += len;
+        continue;
+      }
+    } else {
+      // text starts?
+      int index = findIdentifier(SP_GRAMMAR_CTRL, toString(codePoint));
+      if ((index != -1) && (identifiers[index].codeID == SP_CTRL_TEXT)) {
+        textOpen = true;
+        textPoint = codePoint;
+        posPtr += len;
+        continue;
+      }
+
+      // comment: skip up to the end of the line, the line end itself is processed
+      if (aSource.compare(posPtr, ctrlComment.size(), ctrlComment) == 0) {
+        while ((posPtr < aSource.size()) && (aSource.compare(posPtr, ctrlNL.size(), ctrlNL) != 0) &&
+               (aSource.compare(posPtr, ctrlCR.size(), ctrlCR) != 0))
+          posPtr += getCP(aSource, posPtr, codePoint);
+        continue;
+      }
+
+      if ((blockLevel == 0) && (codePoint != aStartCP)) {
+        // no block start -> continue
+        posPtr += len;
+        continue;
+      }
     }
 
-    // nothing to process, continue?
-    if (cont) {
-      lastCodePoint = codePoint;
-      posPtr += len;
-      continue;
-    }    
-    
     auto it = std::find(aFinalCP.begin(), aFinalCP.end(), codePoint);
 
     if (it != aFinalCP.end()) {
@@ -276,7 +289,6 @@ std::array<std::size_t, 2> TFTemplate::getBlock(const std::string &aSource, std:
       }
     }  
     
-    lastCodePoint = codePoint;
     posPtr += len;
   };
  

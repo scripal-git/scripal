@@ -85,6 +85,8 @@ std::string ctrlSemicolon;
 std::string ctrlNL;
 // carriage return
 std::string ctrlCR;
+// comment
+std::string ctrlComment;
 // template delimiters
 std::string ctrlTempBegin;
 std::string ctrlTempEnd;

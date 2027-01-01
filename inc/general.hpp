@@ -49,6 +49,7 @@ extern std::string ctrlName;
 extern std::string ctrlSemicolon;
 extern std::string ctrlNL;
 extern std::string ctrlCR;
+extern std::string ctrlComment;
 extern std::string ctrlTempBegin;
 extern std::string ctrlTempEnd;
 extern std::string ctrlConfig;

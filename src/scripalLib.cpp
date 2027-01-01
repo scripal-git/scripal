@@ -32,6 +32,7 @@ void initBase() {
   ctrlSemicolon  = findIdentifier(SP_GRAMMAR_CTRL,  SP_CTRL_SEMICOLON);
   ctrlNL         = findIdentifier(SP_GRAMMAR_CTRL,  SP_CTRL_NL);
   ctrlCR         = findIdentifier(SP_GRAMMAR_CTRL,  SP_CTRL_CR);
+  ctrlComment    = findIdentifier(SP_GRAMMAR_CTRL,  SP_CTRL_COMMENT);
   ctrlTempBegin  = findIdentifier(SP_GRAMMAR_CTRL,  SP_CTRL_TEMP_BEGIN);
   ctrlTempEnd    = findIdentifier(SP_GRAMMAR_CTRL,  SP_CTRL_TEMP_END);
   ctrlConfig     = findIdentifier(SP_GRAMMAR_CTRL,  SP_CTRL_CONFIG);

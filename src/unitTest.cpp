@@ -1233,6 +1233,35 @@ void unitTestFixes() {
     checkFix("unless/try/escape: " + test[0], (errorMsg == ERR_NONE) && (got == test[2]), got + " " + errorMsg);
     delete obj;
   }
+  templates.clear("cmtx");
+  templates.clear("cmty");
+  for (auto &test : std::vector<std::array<std::string, 3>>{
+         // a comment ends at the line end, the line end still ends the operator
+         {"match find( 'a' ) // c\nmatchEnd find( 'b' ); loop", "a b", "a b"},
+         {"matchEnd find( 'a' ); loop // c\nmatchEnd find( 'b' ); loop", "a a", "a|a"},
+         {"match find( 'a' ) // c\r\nmatchEnd find( 'b' ); loop", "a b", "a b"},
+         {"matchEnd find( 'a' ); loop //", "a", "a"},
+         {"matchEnd find( 'a' ); loop // \xc3\xbc", "a", "a"},
+         // no template calls or definitions in comments
+         {"matchEnd find( 'a' ); loop // <cmtx>", "a", "a"},
+         {"// < cmty = { 'q' } >\nmatchEnd find( 'a' ); loop // <cmty>", "a", "a"},
+         {"< cmtx = { 'b' } > // <nothing>\nmatchEnd find( 'http://x' <cmtx> ); loop // url", "see http://xb", "http://xb"},
+         // texts around template calls: only the opening delimiter ends a text, an escaped backslash does not escape it
+         {"< cmtx = { 'b' } >\nmatchEnd find( 'it\"s' <cmtx> ); loop", "it\"sb", "it\"sb"},
+         {"< cmtx = { 'b' } >\nmatchEnd find( '\\\\' <cmtx> ); loop", "a\\b", "\\b"},
+         {"< cmtx = { 'b' } >\nmatchEnd find( '<cmtx> //' <cmtx> ); loop", "<cmtx> //b", "<cmtx> //b"}}) {
+    clearError();
+    templates.clear("cmtx");
+    templates.clear("cmty");
+    obj = new TFScripal(test[0]);
+    obj->match(test[1]);
+    std::string got = joinResults(obj);
+    checkFix("comments: " + test[0], (errorMsg == ERR_NONE) && (got == test[2]), got + " " + errorMsg);
+    delete obj;
+  }
+  checkFix("comments: no template defined in a comment", templates.get("cmty") == "", templates.get("cmty"));
+  templates.clear("cmtx");
+  clearError();
   {
     // a source or the user replaces a built-in template, clear and reset keep the built-ins
     clearError();

@@ -270,28 +270,13 @@ void TFCompile::setControl(const TFIndentifier& aControl) {
       break;
 
     case SP_CTRL_COMMENT:
-      // comment
-      posEnd = posStart;
-      while ((posEnd < source.size()) && (posEnd != nPos)) {
-        if (source.substr(posEnd, ctrlCR.size()) == ctrlCR) {
-          posEnd += ctrlCR.size() - 1;
-          // special case /cr/nl ?
-          if (posEnd + 1 <= source.size())
-            if (source.substr(posEnd + 1, ctrlNL.size()) == ctrlNL) 
-              posEnd += ctrlNL.size();
-          break;    
-        };
-
-        if (source.substr(posEnd, ctrlNL.size()) == ctrlNL) {
-          posEnd += ctrlNL.size() - 1;
-          break;
-        };  
-
+      // comment up to the end of the line; the line end is not part of it, it ends the operator
+      posEnd = posStart + ctrlComment.size();
+      while ((posEnd < source.size()) && (source.compare(posEnd, ctrlNL.size(), ctrlNL) != 0) &&
+             (source.compare(posEnd, ctrlCR.size(), ctrlCR) != 0))
         posEnd = getNextCP(source, posEnd);
-      }
-
-      if (posEnd == nPos)
-        posEnd = source.size() -1 ;
+      // last position of the comment (the end of the source: nPos)
+      posEnd = (posEnd >= source.size()) ? source.size() - 1 : posEnd - 1;
       break;
       
     default:
